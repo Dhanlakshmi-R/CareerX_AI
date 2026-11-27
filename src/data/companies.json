@@ -1,0 +1,177 @@
+[
+  {
+    "id": "tcs",
+    "name": "TCS",
+    "description": "Tata Consultancy Services - Leading global IT services and consulting firm",
+    "totalTime": 45,
+    "rounds": [
+      {
+        "id": "tcs-round1",
+        "name": "Online Test",
+        "description": "Aptitude, Logical Reasoning, and Verbal Ability test",
+        "timer": 60,
+        "difficulty": "Easy",
+        "topics": ["Aptitude", "Reasoning", "Verbal"],
+        "questions": []
+      },
+      {
+        "id": "tcs-round2",
+        "name": "Technical Round",
+        "description": "Core Computer Science concepts and programming",
+        "timer": 90,
+        "difficulty": "Medium",
+        "topics": ["Data Structures", "Algorithms", "DBMS", "OS"],
+        "questions": []
+      },
+      {
+        "id": "tcs-round3",
+        "name": "HR Round",
+        "description": "Communication skills, behavioral and situational questions",
+        "timer": 30,
+        "difficulty": "Easy",
+        "topics": ["Communication", "Teamwork", "Problem Solving"],
+        "questions": []
+      }
+    ]
+  },
+  {
+    "id": "infosys",
+    "name": "Infosys",
+    "description": "Infosys - Global leading consulting, technology and outsourcing company",
+    "totalTime": 60,
+    "rounds": [
+      {
+        "id": "infosys-round1",
+        "name": "Online Test",
+        "description": "General Aptitude and Technical skills assessment",
+        "timer": 60,
+        "difficulty": "Medium",
+        "topics": ["Quantitative", "Reasoning", "Technical"],
+        "questions": []
+      },
+      {
+        "id": "infosys-round2",
+        "name": "Technical Round",
+        "description": "In-depth technical knowledge and coding skills",
+        "timer": 90,
+        "difficulty": "Hard",
+        "topics": ["Programming", "DS&A", "Networking"],
+        "questions": []
+      },
+      {
+        "id": "infosys-round3",
+        "name": "HR Round",
+        "description": "Personal skills and cultural fit assessment",
+        "timer": 30,
+        "difficulty": "Easy",
+        "topics": ["Communication", "Leadership"],
+        "questions": []
+      }
+    ]
+  },
+  {
+    "id": "wipro",
+    "name": "Wipro",
+    "description": "Wipro - One of India's largest IT services and consulting companies",
+    "totalTime": 50,
+    "rounds": [
+      {
+        "id": "wipro-round1",
+        "name": "Online Test",
+        "description": "Written test covering aptitude and technical topics",
+        "timer": 60,
+        "difficulty": "Medium",
+        "topics": ["Aptitude", "Technical", "English"],
+        "questions": []
+      },
+      {
+        "id": "wipro-round2",
+        "name": "Technical Round",
+        "description": "Technical interview focusing on core engineering concepts",
+        "timer": 60,
+        "difficulty": "Medium",
+        "topics": ["Operating Systems", "DBMS", "Networking"],
+        "questions": []
+      },
+      {
+        "id": "wipro-round3",
+        "name": "HR Round",
+        "description": "Final HR interview for job offer",
+        "timer": 30,
+        "difficulty": "Easy",
+        "topics": ["Communication", "Problem Solving"],
+        "questions": []
+      }
+    ]
+  },
+  {
+    "id": "amazon",
+    "name": "Amazon",
+    "description": "Amazon - Global e-commerce and cloud computing giant",
+    "totalTime": 90,
+    "rounds": [
+      {
+        "id": "amazon-round1",
+        "name": "Online Assessment",
+        "description": "Coding challenges and system design questions",
+        "timer": 90,
+        "difficulty": "Hard",
+        "topics": ["Coding", "Algorithms", "System Design"],
+        "questions": []
+      },
+      {
+        "id": "amazon-round2",
+        "name": "Technical Interview",
+        "description": "Deep dive into technical expertise and problem solving",
+        "timer": 90,
+        "difficulty": "Hard",
+        "topics": ["DS&A", "System Design", "Coding"],
+        "questions": []
+      },
+      {
+        "id": "amazon-round3",
+        "name": "Leadership Principles",
+        "description": "STAR-based behavioral questions based on Amazon's 16 Leadership Principles",
+        "timer": 45,
+        "difficulty": "Medium",
+        "topics": ["Leadership", "Communication", "Teamwork"],
+        "questions": []
+      }
+    ]
+  },
+  {
+    "id": "zoho",
+    "name": "Zoho",
+    "description": "Zoho Corporation - Cloud-based business software solutions provider",
+    "totalTime": 60,
+    "rounds": [
+      {
+        "id": "zoho-round1",
+        "name": "Online Test",
+        "description": "Aptitude test and basic technical assessment",
+        "timer": 60,
+        "difficulty": "Easy",
+        "topics": ["Aptitude", "Reasoning", "Basic Technical"],
+        "questions": []
+      },
+      {
+        "id": "zoho-round2",
+        "name": "Technical Interview",
+        "description": "Core technical knowledge assessment",
+        "timer": 60,
+        "difficulty": "Medium",
+        "topics": ["Databases", "Languages", "Web technologies"],
+        "questions": []
+      },
+      {
+        "id": "zoho-round3",
+        "name": "HR Round",
+        "description": "Personality and cultural fit assessment",
+        "timer": 30,
+        "difficulty": "Easy",
+        "topics": ["Communication", "Motivation"],
+        "questions": []
+      }
+    ]
+  }
+]
