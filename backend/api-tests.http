@@ -1,0 +1,51 @@
+### Health check
+GET http://localhost:5000/api/health
+
+### Register
+POST http://localhost:5000/api/auth/register
+Content-Type: application/json
+
+{
+  "name": "Test User",
+  "email": "test@example.com",
+  "password": "password123"
+}
+
+### Login
+POST http://localhost:5000/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "test@example.com",
+  "password": "password123"
+}
+
+### Current user (send after login in the same REST Client session)
+GET http://localhost:5000/api/auth/me
+
+### Get profile
+GET http://localhost:5000/api/profile/me
+
+### Update profile
+PUT http://localhost:5000/api/profile/me
+Content-Type: application/json
+
+{
+  "fullName": "Test User",
+  "phone": "+91 98765 43210",
+  "college": "ABC College",
+  "degree": "B.Tech",
+  "department": "Computer Science",
+  "graduationYear": "2026",
+  "cgpa": 8.5,
+  "location": "Bengaluru, India",
+  "skills": ["React", "Node.js"],
+  "interests": ["Software Engineering"],
+  "targetCompanies": ["Google", "Microsoft"]
+}
+
+### Dashboard
+GET http://localhost:5000/api/dashboard
+
+### Logout
+POST http://localhost:5000/api/auth/logout

@@ -1,0 +1,1059 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "CareerX AI API",
+    "version": "1.0.0",
+    "description": "Backend API for CareerX AI. Use the Authorize/login endpoints first; the JWT is stored in an HTTP-only cookie."
+  },
+  "servers": [
+    {
+      "url": "http://localhost:5000"
+    }
+  ],
+  "tags": [
+    {
+      "name": "Auth"
+    },
+    {
+      "name": "Profile"
+    },
+    {
+      "name": "Dashboard"
+    },
+    {
+      "name": "Resume"
+    },
+    {
+      "name": "Job Description Matcher"
+    },
+    {
+      "name": "Skill Gap Analysis"
+    }
+  ],
+  "paths": {
+    "/api/health": {
+      "get": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Health check",
+        "responses": {
+          "200": {
+            "description": "Server is running"
+          }
+        }
+      }
+    },
+    "/api/auth/register": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Register a student",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "name",
+                  "email",
+                  "password"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "example": "Test User"
+                  },
+                  "email": {
+                    "type": "string",
+                    "example": "test@example.com"
+                  },
+                  "password": {
+                    "type": "string",
+                    "example": "password123"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Registered and cookie set"
+          },
+          "400": {
+            "description": "Validation error or duplicate email"
+          }
+        }
+      }
+    },
+    "/api/auth/login": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Login",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "email",
+                  "password"
+                ],
+                "properties": {
+                  "email": {
+                    "type": "string",
+                    "example": "test@example.com"
+                  },
+                  "password": {
+                    "type": "string",
+                    "example": "password123"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Logged in and cookie set"
+          },
+          "401": {
+            "description": "Invalid email or password"
+          }
+        }
+      }
+    },
+    "/api/auth/logout": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Logout",
+        "responses": {
+          "200": {
+            "description": "Cookie cleared"
+          }
+        }
+      }
+    },
+    "/api/auth/me": {
+      "get": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Current logged-in user",
+        "responses": {
+          "200": {
+            "description": "Current user"
+          },
+          "401": {
+            "description": "Not authorized"
+          }
+        }
+      }
+    },
+    "/api/profile/me": {
+      "get": {
+        "tags": [
+          "Profile"
+        ],
+        "summary": "Get the logged-in student profile",
+        "responses": {
+          "200": {
+            "description": "Profile"
+          },
+          "401": {
+            "description": "Not authorized"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Profile"
+        ],
+        "summary": "Update the logged-in student profile",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "fullName": {
+                    "type": "string"
+                  },
+                  "phone": {
+                    "type": "string"
+                  },
+                  "college": {
+                    "type": "string"
+                  },
+                  "degree": {
+                    "type": "string"
+                  },
+                  "department": {
+                    "type": "string"
+                  },
+                  "graduationYear": {
+                    "type": "string",
+                    "example": "2026"
+                  },
+                  "cgpa": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 10
+                  },
+                  "location": {
+                    "type": "string"
+                  },
+                  "skills": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "interests": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "targetCompanies": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "profileImageUrl": {
+                    "type": "string",
+                    "format": "uri"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated profile"
+          },
+          "401": {
+            "description": "Not authorized"
+          },
+          "422": {
+            "description": "Validation error"
+          }
+        }
+      }
+    },
+    "/api/profile": {
+      "get": {
+        "tags": [
+          "Profile"
+        ],
+        "summary": "Alias of /api/profile/me",
+        "responses": {
+          "200": {
+            "description": "Profile"
+          },
+          "401": {
+            "description": "Not authorized"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Profile"
+        ],
+        "summary": "Alias of PUT /api/profile/me",
+        "responses": {
+          "200": {
+            "description": "Updated profile"
+          },
+          "401": {
+            "description": "Not authorized"
+          },
+          "422": {
+            "description": "Validation error"
+          }
+        }
+      }
+    },
+    "/api/dashboard": {
+      "get": {
+        "tags": [
+          "Dashboard"
+        ],
+        "summary": "Get the logged-in student dashboard data",
+        "responses": {
+          "200": {
+            "description": "Dashboard data"
+          },
+          "401": {
+            "description": "Not authorized"
+          }
+        }
+      }
+    },
+    "/api/resume/upload": {
+      "post": {
+        "tags": [
+          "Resume"
+        ],
+        "summary": "Upload a PDF or DOCX resume",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "resume"
+                ],
+                "properties": {
+                  "resume": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Resume uploaded and text extracted"
+          },
+          "400": {
+            "description": "Invalid or unsupported file"
+          },
+          "401": {
+            "description": "Not authorized"
+          }
+        }
+      }
+    },
+    "/api/resume/analyze/{resumeId}": {
+      "post": {
+        "tags": [
+          "Resume"
+        ],
+        "summary": "Analyze an uploaded resume deterministically",
+        "parameters": [
+          {
+            "name": "resumeId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Resume analysis report"
+          },
+          "404": {
+            "description": "Resume not found"
+          },
+          "422": {
+            "description": "Resume has no readable text"
+          }
+        }
+      }
+    },
+    "/api/resume/history": {
+      "get": {
+        "tags": [
+          "Resume"
+        ],
+        "summary": "List the authenticated user's uploaded resume versions",
+        "responses": {
+          "200": {
+            "description": "Resume summaries ordered newest first"
+          },
+          "401": {
+            "description": "Not authorized"
+          }
+        }
+      }
+    },
+    "/api/jobs/analyze": {
+      "post": {
+        "tags": [
+          "Job Description Matcher"
+        ],
+        "summary": "Extract requirements from a pasted or structured job description",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string"
+                  },
+                  "company": {
+                    "type": "string"
+                  },
+                  "location": {
+                    "type": "string"
+                  },
+                  "employmentType": {
+                    "type": "string"
+                  },
+                  "description": {
+                    "type": "string"
+                  },
+                  "requiredSkills": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "preferredSkills": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "responsibilities": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "experience": {
+                    "type": "string"
+                  },
+                  "education": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Rule-based extraction result with requirements"
+          },
+          "400": {
+            "description": "Empty, too-short or oversized input"
+          },
+          "422": {
+            "description": "Invalid structured field length"
+          }
+        }
+      }
+    },
+    "/api/jobs/save": {
+      "post": {
+        "tags": [
+          "Job Description Matcher"
+        ],
+        "summary": "Save a job description for the authenticated user",
+        "responses": {
+          "201": {
+            "description": "Saved job description"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not authorized"
+          }
+        }
+      }
+    },
+    "/api/jobs": {
+      "get": {
+        "tags": [
+          "Job Description Matcher"
+        ],
+        "summary": "List saved job descriptions for the authenticated user",
+        "responses": {
+          "200": {
+            "description": "Saved job descriptions"
+          },
+          "401": {
+            "description": "Not authorized"
+          }
+        }
+      }
+    },
+    "/api/jobs/{id}": {
+      "get": {
+        "tags": [
+          "Job Description Matcher"
+        ],
+        "summary": "Read one saved job description",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Job description"
+          },
+          "404": {
+            "description": "Not found or not owned by user"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Job Description Matcher"
+        ],
+        "summary": "Delete a saved job description and its matches",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Deleted"
+          },
+          "404": {
+            "description": "Not found or not owned by user"
+          }
+        }
+      }
+    },
+    "/api/jobs/matches/analyze": {
+      "post": {
+        "tags": [
+          "Job Description Matcher"
+        ],
+        "summary": "Compare a selected resume against a job description without saving",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "resumeId"
+                ],
+                "properties": {
+                  "resumeId": {
+                    "type": "string"
+                  },
+                  "jobId": {
+                    "type": "string"
+                  },
+                  "description": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Deterministic evidence-based match result"
+          },
+          "400": {
+            "description": "Missing resume/job input"
+          },
+          "404": {
+            "description": "Resume or job not owned by user"
+          }
+        }
+      }
+    },
+    "/api/jobs/matches/save": {
+      "post": {
+        "tags": [
+          "Job Description Matcher"
+        ],
+        "summary": "Save a match report with scores, hashes and algorithm versions",
+        "responses": {
+          "201": {
+            "description": "Saved match report"
+          },
+          "400": {
+            "description": "Invalid input"
+          }
+        }
+      }
+    },
+    "/api/jobs/matches/history": {
+      "get": {
+        "tags": [
+          "Job Description Matcher"
+        ],
+        "summary": "List saved match reports for the authenticated user",
+        "parameters": [
+          {
+            "name": "resumeId",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "jobId",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Match history"
+          },
+          "401": {
+            "description": "Not authorized"
+          }
+        }
+      }
+    },
+    "/api/jobs/matches/compare": {
+      "post": {
+        "tags": [
+          "Job Description Matcher"
+        ],
+        "summary": "Compare two to four saved match reports",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "ids"
+                ],
+                "properties": {
+                  "ids": {
+                    "type": "array",
+                    "minItems": 2,
+                    "maxItems": 4,
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Selected match reports with comparison metadata"
+          },
+          "400": {
+            "description": "Fewer than two owned matches"
+          }
+        }
+      }
+    },
+    "/api/jobs/matches/{id}": {
+      "get": {
+        "tags": [
+          "Job Description Matcher"
+        ],
+        "summary": "Reopen a saved match report",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Match report"
+          },
+          "404": {
+            "description": "Not found or not owned by user"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Job Description Matcher"
+        ],
+        "summary": "Delete a saved match report",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Deleted"
+          },
+          "404": {
+            "description": "Not found or not owned by user"
+          }
+        }
+      }
+    },
+    "/api/jobs/matches/{id}/skill-gap-context": {
+      "get": {
+        "tags": [
+          "Job Description Matcher"
+        ],
+        "summary": "Read the safe saved job/match context used by the Skill Gap page",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read-only Skill Gap context"
+          },
+          "404": {
+            "description": "Match not found or not owned by user"
+          }
+        }
+      }
+    },
+    "/api/skill-gap/analyze": {
+      "post": {
+        "tags": [
+          "Skill Gap Analysis"
+        ],
+        "summary": "Create or reuse a deterministic skill gap analysis",
+        "description": "Compares the selected uploaded resume with either a saved job match, a target-role baseline, or manually entered requirements. Reuses the existing analysis (and its progress) when the resume content, requirements and algorithm version are unchanged.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "resumeId": {
+                    "type": "string",
+                    "description": "Uploaded resume. Defaults to the saved match resume or the latest resume."
+                  },
+                  "jobMatchId": {
+                    "type": "string",
+                    "description": "Saved Job Description Matcher report to import requirements from."
+                  },
+                  "jobId": {
+                    "type": "string",
+                    "description": "Saved job description to import requirements from when no match is selected."
+                  },
+                  "roleId": {
+                    "type": "string",
+                    "description": "Target role baseline identifier when no job context is selected."
+                  },
+                  "targetRole": {
+                    "type": "string",
+                    "description": "Free-form target role title."
+                  },
+                  "manualRequirements": {
+                    "type": "object",
+                    "properties": {
+                      "requiredSkills": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "preferredSkills": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "responsibilities": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "experience": {
+                        "type": "string"
+                      },
+                      "education": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Existing deterministic analysis reused; saved progress is preserved."
+          },
+          "201": {
+            "description": "New skill gap analysis created."
+          },
+          "400": {
+            "description": "Invalid or incomplete input."
+          },
+          "401": {
+            "description": "Not authorized."
+          },
+          "404": {
+            "description": "Resume, match or job description not found for this user."
+          }
+        }
+      }
+    },
+    "/api/skill-gap/roles": {
+      "get": {
+        "tags": [
+          "Skill Gap Analysis"
+        ],
+        "summary": "List target role baselines available for skill gap analysis",
+        "responses": {
+          "200": {
+            "description": "Role options with essential/preferred counts."
+          },
+          "401": {
+            "description": "Not authorized."
+          }
+        }
+      }
+    },
+    "/api/skill-gap/history": {
+      "get": {
+        "tags": [
+          "Skill Gap Analysis"
+        ],
+        "summary": "List saved skill gap analyses for the authenticated user",
+        "responses": {
+          "200": {
+            "description": "Analysis history with merged roadmap completion counts."
+          },
+          "401": {
+            "description": "Not authorized."
+          }
+        }
+      }
+    },
+    "/api/skill-gap/{analysisId}": {
+      "get": {
+        "tags": [
+          "Skill Gap Analysis"
+        ],
+        "summary": "Get one owned skill gap analysis with current progress merged",
+        "parameters": [
+          {
+            "name": "analysisId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Skill gap analysis identifier."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Analysis with roadmap progress."
+          },
+          "400": {
+            "description": "Invalid analysis identifier."
+          },
+          "401": {
+            "description": "Not authorized."
+          },
+          "404": {
+            "description": "Analysis not found for this user."
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Skill Gap Analysis"
+        ],
+        "summary": "Delete an owned analysis and all of its learning progress",
+        "parameters": [
+          {
+            "name": "analysisId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Skill gap analysis identifier."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Analysis and progress removed."
+          },
+          "400": {
+            "description": "Invalid analysis identifier."
+          },
+          "401": {
+            "description": "Not authorized."
+          },
+          "404": {
+            "description": "Analysis not found for this user."
+          }
+        }
+      }
+    },
+    "/api/skill-gap/{analysisId}/roadmap": {
+      "get": {
+        "tags": [
+          "Skill Gap Analysis"
+        ],
+        "summary": "Get the merged four-stage learning roadmap",
+        "parameters": [
+          {
+            "name": "analysisId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Skill gap analysis identifier."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Roadmap stages and items with completion status and notes."
+          },
+          "400": {
+            "description": "Invalid analysis identifier."
+          },
+          "401": {
+            "description": "Not authorized."
+          },
+          "404": {
+            "description": "Analysis not found for this user."
+          }
+        }
+      }
+    },
+    "/api/skill-gap/{analysisId}/progress": {
+      "get": {
+        "tags": [
+          "Skill Gap Analysis"
+        ],
+        "summary": "List saved learning progress for an analysis",
+        "parameters": [
+          {
+            "name": "analysisId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Skill gap analysis identifier."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Progress records and real completion counts."
+          },
+          "400": {
+            "description": "Invalid analysis identifier."
+          },
+          "401": {
+            "description": "Not authorized."
+          },
+          "404": {
+            "description": "Analysis not found for this user."
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Skill Gap Analysis"
+        ],
+        "summary": "Create or update progress for one roadmap task",
+        "parameters": [
+          {
+            "name": "analysisId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Skill gap analysis identifier."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "roadmapItemId"
+                ],
+                "properties": {
+                  "roadmapItemId": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "Not Started",
+                      "In Progress",
+                      "Completed"
+                    ]
+                  },
+                  "notes": {
+                    "type": "string",
+                    "maxLength": 1500
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated progress, counts and merged roadmap."
+          },
+          "400": {
+            "description": "Invalid status or roadmap task."
+          },
+          "401": {
+            "description": "Not authorized."
+          },
+          "404": {
+            "description": "Analysis not found for this user."
+          }
+        }
+      }
+    }
+  }
+}
