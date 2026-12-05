@@ -19,6 +19,7 @@ const recommendationSchema = new mongoose.Schema(
     issue: { type: String, default: '' },
     requirement: { type: String, default: '' },
     evidence: { type: String, default: '' },
+    why: { type: String, default: '' },
     action: { type: String, required: true },
     priority: { type: String, enum: ['high', 'medium', 'low'], default: 'medium' },
   },
@@ -31,7 +32,12 @@ const scoreCategorySchema = new mongoose.Schema(
     label: { type: String, required: true },
     score: { type: Number, required: true },
     max: { type: Number, required: true },
-    percentage: { type: Number, required: true },
+    // A category the employer did not specify is not scored: percentage is
+    // null and the category is excluded from the weighted overall score.
+    percentage: { type: Number, default: null },
+    ratio: { type: Number, default: null },
+    applicable: { type: Boolean, default: true },
+    status: { type: String, default: 'Not Specified' },
     details: { type: [String], default: [] },
   },
   { _id: false }
@@ -50,8 +56,12 @@ const jobMatchSchema = new mongoose.Schema(
     version: { type: String, default: '' },
     configVersion: { type: String, default: '' },
     aiGenerated: { type: Boolean, default: false },
-    overallScore: { type: Number, min: 0, max: 100, required: true },
+    // null when the job description does not contain enough specific
+    // requirements to calculate a meaningful score.
+    overallScore: { type: Number, min: 0, max: 100, default: null },
     assessment: { type: String, default: '' },
+    insufficientInformation: { type: Boolean, default: false },
+    applicableWeight: { type: Number, default: 0 },
     summary: { type: String, default: '' },
     scoreBreakdown: { type: [scoreCategorySchema], default: [] },
     requiredSkills: { type: [matchItemSchema], default: [] },
@@ -60,6 +70,8 @@ const jobMatchSchema = new mongoose.Schema(
     educationAlignment: { type: [matchItemSchema], default: [] },
     responsibilityAlignment: { type: [matchItemSchema], default: [] },
     otherRequirements: { type: [matchItemSchema], default: [] },
+    experienceDetected: { type: mongoose.Schema.Types.Mixed, default: {} },
+    educationDetected: { type: mongoose.Schema.Types.Mixed, default: {} },
     missingRequirements: { type: [matchItemSchema], default: [] },
     recommendations: { type: [recommendationSchema], default: [] },
     jobSnapshot: { type: mongoose.Schema.Types.Mixed, default: {} },

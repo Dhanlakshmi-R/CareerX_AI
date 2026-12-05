@@ -324,3 +324,184 @@ describe('History, compare, delete, and security', () => {
     assert.equal(job.status, 200);
   });
 });
+
+describe('AI/ML extraction, aliases, and unspecified categories', () => {
+  const jdAiMl = `
+AI/ML Engineer - NeuralWorks
+Location: Bengaluru (Hybrid)
+Responsibilities:
+- Design, train and evaluate machine learning models using Python and PyTorch
+- Build data pipelines with Pandas, NumPy and SQL
+- Deploy models to production using Docker and AWS
+Required Skills:
+- Python
+- Machine Learning
+- TensorFlow
+- PyTorch
+- SQL
+Preferred Skills:
+- NLP
+- Kubernetes
+- Airflow
+Experience:
+- 2+ years of experience building machine learning or data science solutions
+Education:
+- Bachelor's degree in Computer Science or related field
+`;
+
+  const jdAliases = `
+Full Stack Engineer at AliasCo
+We are hiring a full stack engineer to build internal tools and data features.
+Required Skills:
+- JS
+- React.js
+- Node
+- Postgres
+- ML
+- TypeScript
+`;
+
+  const jdOnlySkills = `
+Backend Engineer at ExampleCo. We are looking for a backend engineer for our platform team. Required Skills: Python, SQL, Docker. You will work on services that power the product.
+`;
+
+  const jdNoRequirements = `
+We are a growing company with a friendly culture. We value curiosity, ownership, and clear communication. This role works across teams and helps the business grow. Benefits include health insurance and flexible hours.
+`;
+
+  it('extracts required, preferred, responsibilities, experience, and education from an AI/ML JD', async () => {
+    const res = await agentA.post('/api/jobs/analyze').send({ description: jdAiMl });
+    assert.equal(res.status, 200);
+    const reqs = res.body.requirements;
+    const required = (reqs.requiredSkills || []).map((item) => item.name);
+    const preferred = (reqs.preferredSkills || []).map((item) => item.name);
+
+    for (const name of ['Python', 'Machine Learning', 'TensorFlow', 'PyTorch', 'SQL']) {
+      assert.ok(required.includes(name), `expected required skill ${name}`);
+    }
+    for (const name of ['NLP', 'Kubernetes', 'Airflow']) {
+      assert.ok(preferred.includes(name), `expected preferred skill ${name}`);
+    }
+    // Skills that appear only in responsibilities must not leak into required.
+    assert.equal(required.includes('AWS'), false);
+    assert.equal(required.includes('Pandas'), false);
+
+    assert.ok((reqs.responsibilities || []).length >= 3);
+    assert.equal(reqs.experience.minYears, 2);
+    assert.equal(reqs.education.degreeLevel.key, 'bachelor');
+    assert.ok((reqs.extractionWarnings || []).length === 0);
+  });
+
+  it('normalizes aliases without merging distinct technologies', async () => {
+    const res = await agentA.post('/api/jobs/analyze').send({ description: jdAliases });
+    assert.equal(res.status, 200);
+    const required = (res.body.requirements.requiredSkills || []).map((item) => item.name);
+    assert.ok(required.includes('JavaScript'));
+    assert.ok(required.includes('React'));
+    assert.ok(required.includes('Node.js'));
+    assert.ok(required.includes('PostgreSQL'));
+    assert.ok(required.includes('Machine Learning'));
+    assert.ok(required.includes('TypeScript'));
+    // Aliases must not create duplicate entries or merge different skills.
+    assert.equal(required.filter((name) => name === 'JavaScript').length, 1);
+    assert.equal(required.includes('Java'), false);
+    assert.equal(required.includes('TypeScript') && required.includes('JavaScript'), true);
+  });
+
+  it('marks unspecified categories Not Specified and exclusions keep the score meaningful', async () => {
+    const analyze = await agentA.post('/api/jobs/analyze').send({ description: jdOnlySkills });
+    assert.equal(analyze.status, 200);
+    const saveJob = await agentA.post('/api/jobs/save').send({ description: jdOnlySkills, title: 'Backend Engineer' });
+    assert.equal(saveJob.status, 201);
+
+    const match = await agentA.post('/api/jobs/matches/analyze').send({
+      resumeId: resumeA2Id,
+      jobId: saveJob.body.job.id,
+    });
+    assert.equal(match.status, 200);
+    const result = match.body.result;
+    assert.equal(typeof result.overallScore, 'number');
+    assert.equal(result.insufficientInformation, false);
+
+    const preferred = result.scoreBreakdown.find((item) => item.key === 'preferredSkills');
+    const experience = result.scoreBreakdown.find((item) => item.key === 'experience');
+    const education = result.scoreBreakdown.find((item) => item.key === 'education');
+    for (const category of [preferred, experience, education]) {
+      assert.equal(category.status, 'Not Specified');
+      assert.equal(category.applicable, false);
+      assert.equal(category.percentage, null);
+      assert.equal(category.score, 0);
+    }
+
+    // The overall score must equal the weighted score of applicable categories.
+    const applicable = result.scoreBreakdown.filter((item) => item.applicable);
+    const weight = applicable.reduce((total, item) => total + item.max, 0);
+    const earned = applicable.reduce((total, item) => total + item.score, 0);
+    assert.equal(result.applicableWeight, weight);
+    assert.equal(result.overallScore, Math.round((earned / weight) * 100));
+
+    // Persisted reports must keep the Not Specified status on reopen.
+    const saved = await agentA.post('/api/jobs/matches/save').send({
+      resumeId: resumeA2Id,
+      jobId: saveJob.body.job.id,
+    });
+    assert.equal(saved.status, 201);
+    const reopened = await agentA.get(`/api/jobs/matches/${saved.body.match.id}`);
+    assert.equal(reopened.status, 200);
+    const reopenedPreferred = reopened.body.match.scoreBreakdown.find((item) => item.key === 'preferredSkills');
+    assert.equal(reopenedPreferred.status, 'Not Specified');
+    assert.equal(reopenedPreferred.applicable, false);
+    assert.equal(reopened.body.match.overallScore, result.overallScore);
+  });
+
+  it('returns Insufficient Information instead of 0% when nothing can be scored', async () => {
+    const analyze = await agentA.post('/api/jobs/analyze').send({ description: jdNoRequirements });
+    assert.equal(analyze.status, 200);
+    const saveJob = await agentA.post('/api/jobs/save').send({ description: jdNoRequirements });
+    assert.equal(saveJob.status, 201);
+
+    const match = await agentA.post('/api/jobs/matches/analyze').send({
+      resumeId: resumeA2Id,
+      jobId: saveJob.body.job.id,
+    });
+    assert.equal(match.status, 200);
+    assert.equal(match.body.result.overallScore, null);
+    assert.equal(match.body.result.insufficientInformation, true);
+    assert.equal(match.body.result.assessment, 'Insufficient Information');
+    assert.ok(match.body.result.scoreBreakdown.every((item) => item.applicable === false));
+  });
+});
+
+describe('Match history correctness across resume versions', () => {
+  it('keeps each saved report tied to the resume version and JD hash it used', async () => {
+    const saveJob = await agentA.post('/api/jobs/save').send({ description: jdReact, title: 'React Developer' });
+    assert.equal(saveJob.status, 201);
+    const jobId = saveJob.body.job.id;
+
+    const matchA = await agentA.post('/api/jobs/matches/save').send({ resumeId: resumeAId, jobId });
+    const matchB = await agentA.post('/api/jobs/matches/save').send({ resumeId: resumeA2Id, jobId });
+    assert.equal(matchA.status, 201);
+    assert.equal(matchB.status, 201);
+    assert.notEqual(matchA.body.match.resumeId, matchB.body.match.resumeId);
+    assert.notEqual(matchA.body.match.resumeContentHash, matchB.body.match.resumeContentHash);
+    assert.equal(matchA.body.match.jobDescriptionHash, matchB.body.match.jobDescriptionHash);
+
+    const reopenedA = await agentA.get(`/api/jobs/matches/${matchA.body.match.id}`);
+    assert.equal(reopenedA.body.match.resumeId, resumeAId);
+    assert.equal(reopenedA.body.match.resumeSnapshot?.originalFileName, 'alex.pdf');
+
+    const reopenedB = await agentA.get(`/api/jobs/matches/${matchB.body.match.id}`);
+    assert.equal(reopenedB.body.match.resumeId, resumeA2Id);
+    assert.equal(reopenedB.body.match.resumeSnapshot?.originalFileName, 'priya.pdf');
+
+    // History is scoped to the authenticated user and returns both versions.
+    const history = await agentA.get(`/api/jobs/matches/history?jobId=${jobId}`);
+    assert.equal(history.status, 200);
+    const ids = history.body.matches.map((item) => item.id);
+    assert.ok(ids.includes(matchA.body.match.id));
+    assert.ok(ids.includes(matchB.body.match.id));
+
+    const otherUser = await agentB.get(`/api/jobs/matches/${matchA.body.match.id}`);
+    assert.equal(otherUser.status, 404);
+  });
+});

@@ -435,6 +435,12 @@
                   },
                   "education": {
                     "type": "string"
+                  },
+                  "certifications": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
                   }
                 }
               }
@@ -571,7 +577,7 @@
         },
         "responses": {
           "200": {
-            "description": "Deterministic evidence-based match result"
+            "description": "Deterministic evidence-based match result. overallScore may be null with insufficientInformation=true when no category can be evaluated; scoreBreakdown categories include status and are excluded when Not Specified."
           },
           "400": {
             "description": "Missing resume/job input"

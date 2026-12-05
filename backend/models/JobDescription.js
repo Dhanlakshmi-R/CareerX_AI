@@ -49,6 +49,7 @@ const experienceRequirementSchema = new mongoose.Schema(
     id: { type: String, default: '' },
     text: { type: String, default: '' },
     years: { type: yearsSchema, default: () => ({}) },
+    importance: { type: String, default: 'required' },
     source: { type: String, default: 'description' },
   },
   { _id: false }
@@ -60,6 +61,7 @@ const educationRequirementSchema = new mongoose.Schema(
     text: { type: String, default: '' },
     degreeLevel: { type: mongoose.Schema.Types.Mixed, default: {} },
     field: { type: mongoose.Schema.Types.Mixed, default: null },
+    importance: { type: String, default: 'required' },
     source: { type: String, default: 'description' },
   },
   { _id: false }

@@ -101,12 +101,90 @@ const ADDITIONAL_JOB_SKILLS = Object.freeze([
   },
   { name: 'OAuth', category: 'tools', group: 'tools', patterns: [/\bOAuth\b/i] },
   { name: 'Bash', category: 'tools', group: 'tools', patterns: [/\bBash\b/i, /\bShell\s+Scripting\b/i] },
+  { name: 'FastAPI', category: 'frameworks', group: 'frameworks', patterns: [/\bFastAPI\b/i] },
+  { name: 'Playwright', category: 'tools', group: 'tools', patterns: [/\bPlaywright\b/i] },
+  { name: 'Vitest', category: 'tools', group: 'tools', patterns: [/\bVitest\b/i] },
+  { name: 'Matplotlib', category: 'dataAi', group: 'tools', patterns: [/\bMatplotlib\b/i] },
+  { name: 'Seaborn', category: 'dataAi', group: 'tools', patterns: [/\bSeaborn\b/i] },
+  {
+    name: 'Statistics',
+    category: 'dataAi',
+    group: 'tools',
+    patterns: [/\bStatistics\b/i, /\bStatistical\s+(?:analysis|modelling|modeling)\b/i],
+  },
+  {
+    name: 'Data Visualization',
+    category: 'dataAi',
+    group: 'tools',
+    patterns: [/\bData\s+Visuali[sz]ation\b/i, /\bDashboards?\b/i],
+  },
+  {
+    name: 'Large Language Models',
+    category: 'dataAi',
+    group: 'tools',
+    patterns: [/\bLarge\s+Language\s+Models?\b/i, /\bLLMs?\b/i],
+  },
+  {
+    name: 'Generative AI',
+    category: 'dataAi',
+    group: 'tools',
+    patterns: [/\bGenerative\s+AI\b/i, /\bGen\s?AI\b/i],
+  },
+  { name: 'MLOps', category: 'dataAi', group: 'tools', patterns: [/\bML\s?Ops\b/i] },
+  { name: 'Hugging Face', category: 'dataAi', group: 'tools', patterns: [/\bHugging\s*Face\b/i] },
+  { name: 'LangChain', category: 'dataAi', group: 'tools', patterns: [/\bLangChain\b/i] },
+  {
+    name: 'Prompt Engineering',
+    category: 'dataAi',
+    group: 'tools',
+    patterns: [/\bPrompt\s+Engineering\b/i],
+  },
+  { name: 'Computer Vision', category: 'dataAi', group: 'tools', patterns: [/\bComputer\s+Vision\b/i] },
+  { name: 'OpenCV', category: 'dataAi', group: 'tools', patterns: [/\bOpenCV\b/i] },
+  { name: 'A/B Testing', category: 'dataAi', group: 'tools', patterns: [/\bA\/B\s+Testing\b/i] },
+  { name: 'OpenAI API', category: 'dataAi', group: 'tools', patterns: [/\bOpenAI\b/i] },
 ]);
 
-export const JOB_SKILL_DEFINITIONS = Object.freeze([
-  ...SKILL_DEFINITIONS,
-  ...ADDITIONAL_JOB_SKILLS,
+/**
+ * Alias patterns are merged into the canonical skill definitions above. They
+ * make abbreviations (ML, JS, TS, Postgres, Node, ...) resolve to the same
+ * requirement without merging genuinely different technologies.
+ */
+const ALIAS_PATTERNS = Object.freeze([
+  ['JavaScript', [/\bJS\b/]],
+  ['TypeScript', [/\bTS\b/]],
+  ['Machine Learning', [/\bML\b/]],
+  ['Deep Learning', [/\bDL\b/]],
+  ['MongoDB', [/\bMongo\b/]],
+  ['Scikit-learn', [/\bsklearn\b/i]],
+  ['Node.js', [/\bNode\s*JS\b/i]],
+  ['React', [/\bReact\s*JS\b/i]],
+  ['PostgreSQL', [/\bPostgres\s*SQL\b/i]],
 ]);
+
+const buildMergedDefinitions = () => {
+  const byName = new Map();
+  for (const definition of [...SKILL_DEFINITIONS, ...ADDITIONAL_JOB_SKILLS]) {
+    const key = definition.name.toLowerCase();
+    const existing = byName.get(key);
+    if (existing) {
+      existing.patterns.push(...definition.patterns);
+    } else {
+      byName.set(key, { ...definition, patterns: [...definition.patterns] });
+    }
+  }
+  for (const [name, patterns] of ALIAS_PATTERNS) {
+    const existing = byName.get(name.toLowerCase());
+    // Aliases only augment a canonical definition that already exists. This
+    // prevents an abbreviation from creating a duplicate, separate skill.
+    if (existing) existing.patterns.push(...patterns);
+  }
+  return [...byName.values()].map((definition) =>
+    Object.freeze({ ...definition, patterns: Object.freeze([...definition.patterns]) })
+  );
+};
+
+export const JOB_SKILL_DEFINITIONS = Object.freeze(buildMergedDefinitions());
 
 const normalizeToken = (value = '') =>
   String(value)
@@ -162,6 +240,30 @@ const ALIAS_ENTRIES = [
   ['machine learning', 'Machine Learning'],
   ['nlp', 'NLP'],
   ['natural language processing', 'NLP'],
+  ['llm', 'Large Language Models'],
+  ['llms', 'Large Language Models'],
+  ['large language model', 'Large Language Models'],
+  ['large language models', 'Large Language Models'],
+  ['genai', 'Generative AI'],
+  ['gen ai', 'Generative AI'],
+  ['generative ai', 'Generative AI'],
+  ['mlops', 'MLOps'],
+  ['ml ops', 'MLOps'],
+  ['huggingface', 'Hugging Face'],
+  ['hugging face', 'Hugging Face'],
+  ['sklearn', 'Scikit-learn'],
+  ['scikit learn', 'Scikit-learn'],
+  ['prompt engineering', 'Prompt Engineering'],
+  ['computer vision', 'Computer Vision'],
+  ['statistics', 'Statistics'],
+  ['data visualization', 'Data Visualization'],
+  ['data visualisation', 'Data Visualization'],
+  ['ab testing', 'A/B Testing'],
+  ['a/b testing', 'A/B Testing'],
+  ['openai', 'OpenAI API'],
+  ['openai api', 'OpenAI API'],
+  ['fastapi', 'FastAPI'],
+  ['playwright', 'Playwright'],
   ['gcp', 'GCP'],
   ['google cloud', 'GCP'],
   ['aws', 'AWS'],

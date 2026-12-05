@@ -12,6 +12,14 @@ The Job Description Matcher is a deterministic, rule-based module. It compares o
 
 The engine does **not** claim to reproduce a real employer ATS, does not use an AI model, and does not invent employer requirements, skills, certifications, degrees, or experience.
 
+## Extraction
+
+- Handles one-line descriptions, bullet lists, paragraphs, headings, and inline headings such as `Required Skills: Python, SQL`.
+- Keeps required, preferred, responsibilities, experience, education, and certification evidence separate; a skill mentioned only inside a responsibility sentence is not automatically promoted to a required skill.
+- Normalizes common aliases (`ML`/`Machine Learning`, `JS`/`JavaScript`, `Node`/`Node.js`, `React`/`React.js`, `Postgres`/`PostgreSQL`) without merging distinct technologies.
+- Preserves the original requirement text and source evidence, and marks ambiguous statements `Uncertain` instead of guessing.
+- Returns `extractionWarnings` when a section was not found, a requirement classification was ambiguous, or the JD contains too little structured information. Warnings describe what to review; they never add requirements.
+
 ## Scoring
 
 The configuration lives in `backend/config/jobMatching.js`.
@@ -27,12 +35,20 @@ The configuration lives in `backend/config/jobMatching.js`.
 Each requirement can be:
 
 - `Matched` — found in projects, experience, or internships.
-- `Partially Matched` — mentioned in the resume but not demonstrated in project/work context.
+- `Partially Matched` — mentioned in the resume but not demonstrated in project/work context, or only some skills in a responsibility are supported.
 - `Missing` — not identified in the uploaded resume.
-- `Uncertain` — the job wording or resume text is too ambiguous to verify reliably.
-- `Not specified by employer` — the JD did not specify that category.
+- `Uncertain` — the job wording or resume text is too ambiguous to verify reliably. It is deliberately not counted as a match.
+- `Not Specified` — the JD did not specify that category; it is excluded from the weighted score and the remaining weights are re-normalized.
 
-Requirement results are weighted to produce category scores and the overall score. Categories not specified by the employer are not penalized. The same resume content, same job description, same engine version (`1.0.0`) and same configuration version (`1.0.0`) always produce the same result.
+Requirement results are weighted to produce category scores and the overall score. Categories the employer did not specify are not scored and never count as full marks. If no category can be meaningfully evaluated, `overallScore` is `null`, `insufficientInformation` is `true`, and the assessment is `Insufficient Information` rather than `0%`.
+
+The same resume content, same job description, same engine version (`1.1.0`) and same configuration version (`1.1.0`) always produce the same result. Saving a new report never overwrites older reports: each record keeps the engine/config version it was computed with.
+
+Each `scoreBreakdown` entry includes `status`, `applicable`, `ratio`, `percentage`, `score`, and `max`. When a category is `Not Specified`, `applicable` is `false`, `percentage` is `null`, and `score` is `0`, so it cannot be mistaken for a perfect category. The top-level response also includes `insufficientInformation` and `applicableWeight`.
+
+## Match requests
+
+`POST /api/jobs/matches/analyze` and `POST /api/jobs/matches/save` accept a `resumeId` plus either a saved `jobId` or a description/structured job payload. The UI saves the JD first and then sends only `resumeId` and `jobId`, so the stored job description is the single source of truth and a stale form value cannot produce a second, conflicting version of the same JD.
 
 ## Persistence and security
 
@@ -75,6 +91,9 @@ The `/ats` page:
 - supports pasted and structured job fields;
 - shows extracted requirements before matching;
 - shows overall and category scores, requirement evidence, missing/weak requirements, and job-specific recommendations;
+- labels unavailable scores as `Insufficient Information` / `Not available` instead of `0%`;
+- shows the engine version, timestamp, selected resume version and job, and category `Not Specified` state;
+- guards against stale responses when the user switches resume, job, or report while a request is in flight;
 - supports saving, reopening, comparing, and deleting reports;
 - passes only `matchId`/`jobId` in the URL to `/skill-gap`.
 
@@ -82,4 +101,4 @@ The Skill Gap page fetches the saved context through the backend. It does not mo
 
 ## Tests
 
-`backend/tests/jobMatcher.test.js` covers validation, extraction, preferred-marker handling, ownership, deterministic scoring, resume-specific results, hashes/versions, history, comparison, deletion, and Skill Gap context.
+`backend/tests/jobMatcher.test.js` covers validation, extraction (including one-line and heading-less JDs, AI/ML and Frontend requirements, preferred markers, and aliases), ownership, deterministic scoring, resume-specific results and resume versions, hashes/versions, `Not Specified` and `Insufficient Information` handling, history, comparison, deletion, and Skill Gap context.

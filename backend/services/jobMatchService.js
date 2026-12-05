@@ -1,5 +1,6 @@
 import {
   DEMONSTRATED_SECTION_KEYS,
+  INSUFFICIENT_INFORMATION_LABEL,
   JOB_MATCH_CONFIG_VERSION,
   JOB_MATCH_ENGINE_VERSION,
   JOB_MATCH_WEIGHTS,
@@ -9,7 +10,12 @@ import {
 } from '../config/jobMatching.js';
 import { detectCatalogSkills, patternForSkillName, resolveSkillToken } from '../data/jobSkillCatalog.js';
 import { buildResumeAnalysis, hashResumeContent } from './resumePipeline.js';
-import { extractYears, degreeLevelOf, fieldGroupOf } from './jobDescriptionService.js';
+import {
+  extractYears,
+  degreeLevelOf,
+  minimumDegreeLevelOf,
+  fieldGroupOf,
+} from './jobDescriptionService.js';
 
 const plain = (value) => (value && typeof value.toObject === 'function' ? value.toObject() : value);
 const collapse = (value = '') => String(value || '').replace(/\s+/g, ' ').trim();
@@ -51,10 +57,20 @@ const keyTerms = (text = '') => {
   return [...new Set(words)].slice(0, 12);
 };
 
+/**
+ * Only a demonstrated match earns full credit. A partial match is limited
+ * evidence (mentioned but not demonstrated). Uncertain is deliberately worth
+ * zero: an ambiguous signal must not inflate the score.
+ */
 const statusScore = (status) => {
   if (status === MATCH_STATUS.matched) return 1;
-  if (status === MATCH_STATUS.partial || status === MATCH_STATUS.uncertain) return 0.5;
+  if (status === MATCH_STATUS.partial) return 0.5;
   return 0;
+};
+
+const ratioOf = (results = []) => {
+  if (!results.length) return null;
+  return results.reduce((total, item) => total + statusScore(item.status), 0) / results.length;
 };
 
 const statusLabel = (status) => status || MATCH_STATUS.missing;
@@ -313,19 +329,25 @@ const extractResumeYears = (resumeContext) => {
 
 const evaluateExperienceRequirements = (experience, resumeContext) => {
   const requirements = plain(experience?.requirements || []);
+  const scoredRequirements = requirements.filter((item) => item?.importance !== 'preferred');
   const resumeExperience = extractResumeYears(resumeContext);
 
-  if (!requirements.length) {
+  if (!scoredRequirements.length) {
     return {
       status: MATCH_STATUS.notSpecified,
-      percentage: 100,
+      ratio: null,
+      percentage: null,
       requirements: [],
-      details: ['The employer did not specify an experience requirement, so no experience gap was assumed.'],
+      details: [
+        requirements.length
+          ? 'Only preferred experience was mentioned, so no mandatory experience gap was assumed.'
+          : 'The employer did not specify an experience requirement, so no experience gap was assumed.',
+      ],
       detected: resumeExperience,
     };
   }
 
-  const evaluated = requirements.map((requirement) => {
+  const evaluated = scoredRequirements.map((requirement) => {
     const text = requirement?.text || '';
     const years = requirement?.years || extractYears(text);
     const requiredSkillNames = detectCatalogSkills(text)
@@ -354,7 +376,10 @@ const evaluateExperienceRequirements = (experience, resumeContext) => {
         (resumeExperience.hasProjects && minimum <= 2)
       ) {
         status = MATCH_STATUS.partial;
-        explanation = `${minimum}+ years requested; the resume shows approximately ${available} years, internship or project evidence, but not enough explicit duration.`;
+        explanation =
+          available > 0
+            ? `${minimum}+ years requested; the resume shows approximately ${available} years, which is below the requested duration.`
+            : `${minimum}+ years requested; no explicit duration was found, but internship or project evidence is present.`;
       } else {
         status = MATCH_STATUS.missing;
         explanation = `${minimum}+ years requested; no supporting duration was identified in the uploaded resume.`;
@@ -413,15 +438,15 @@ const evaluateExperienceRequirements = (experience, resumeContext) => {
     };
   });
 
-  const percentage = Math.round(
-    (evaluated.reduce((total, item) => total + statusScore(item.status), 0) / evaluated.length) * 100
-  );
+  const ratio = ratioOf(evaluated);
+  const percentage = ratio === null ? null : Math.round(ratio * 100);
   const details = evaluated.map(
     (item) => `${item.requirement} — ${item.status}: ${item.explanation}`
   );
 
   return {
     status: overallStatus(evaluated.map((item) => item.status)),
+    ratio,
     percentage,
     requirements: evaluated,
     details,
@@ -440,13 +465,19 @@ const evaluateEducationRequirements = (education, resumeContext) => {
     ...requirements.map((item) => ({ ...item, requirementType: 'degree' })),
     ...certifications.map((item) => ({ ...item, requirementType: 'certification' })),
   ];
+  const scoredItems = allItems.filter((item) => item.importance !== 'preferred');
 
-  if (!allItems.length) {
+  if (!scoredItems.length) {
     return {
       status: MATCH_STATUS.notSpecified,
-      percentage: 100,
+      ratio: null,
+      percentage: null,
       requirements: [],
-      details: ['The employer did not specify a degree or certification requirement.'],
+      details: [
+        allItems.length
+          ? 'Only preferred education or certification was mentioned, so no mandatory education gap was assumed.'
+          : 'The employer did not specify a degree or certification requirement.',
+      ],
       detected: {
         education: collapse(educationText || resumeContext.sectionEvidence(['education'])).slice(0, 240),
         certifications: collapse(certificationText || resumeContext.sectionEvidence(['certifications'])).slice(0, 240),
@@ -455,7 +486,7 @@ const evaluateEducationRequirements = (education, resumeContext) => {
   }
 
   const resumeDegree = degreeLevelOf(educationText || allEvidenceText);
-  const evaluated = allItems.map((item) => {
+  const evaluated = scoredItems.map((item) => {
     const text = item?.text || item?.name || '';
     if (item.requirementType === 'certification') {
       const certName = text.replace(/^(?:associated\s+)?certification(?:\s+in|:)?\s*/i, '').trim();
@@ -510,12 +541,12 @@ const evaluateEducationRequirements = (education, resumeContext) => {
     };
   });
 
-  const percentage = Math.round(
-    (evaluated.reduce((total, item) => total + statusScore(item.status), 0) / evaluated.length) * 100
-  );
+  const ratio = ratioOf(evaluated);
+  const percentage = ratio === null ? null : Math.round(ratio * 100);
 
   return {
     status: overallStatus(evaluated.map((item) => item.status)),
+    ratio,
     percentage,
     requirements: evaluated,
     details: evaluated.map((item) => `${item.requirement} — ${item.status}: ${item.explanation}`),
@@ -533,7 +564,8 @@ const evaluateResponsibilities = (responsibilities, resumeContext) => {
   if (!items.length) {
     return {
       status: MATCH_STATUS.notSpecified,
-      percentage: 100,
+      ratio: null,
+      percentage: null,
       requirements: [],
       details: ['The job description did not list specific responsibilities to compare.'],
     };
@@ -544,20 +576,47 @@ const evaluateResponsibilities = (responsibilities, resumeContext) => {
     const catalogSkills = detectCatalogSkills(text)
       .filter((skill) => skill.category !== 'soft')
       .map((skill) => skill.name);
-    const skillResults = catalogSkills.map((name) => findSkillEvidence({ name }, resumeContext));
-    const demonstrated = skillResults.find((result) => result?.demonstrated);
-    const mentioned = skillResults.find((result) => result && !result.demonstrated);
+    // Evaluate every skill named in the responsibility, then aggregate. One
+    // demonstrated skill out of several is partial evidence, not a full match.
+    const skillResults = catalogSkills.map((name) => {
+      const evidence = findSkillEvidence({ name }, resumeContext);
+      const status = evidence
+        ? evidence.demonstrated
+          ? MATCH_STATUS.matched
+          : MATCH_STATUS.partial
+        : MATCH_STATUS.missing;
+      return { name, evidence, status };
+    });
+    const demonstratedSkills = skillResults
+      .filter((result) => result.status === MATCH_STATUS.matched)
+      .map((result) => result.name);
+    const mentionedSkills = skillResults
+      .filter((result) => result.status === MATCH_STATUS.partial)
+      .map((result) => result.name);
+    const demonstrated = skillResults.find((result) => result.evidence?.demonstrated);
+    const mentioned = skillResults.find((result) => result.evidence && !result.evidence.demonstrated);
 
     let status = MATCH_STATUS.uncertain;
-    let evidence = demonstrated?.evidence || mentioned?.evidence || '';
+    let evidence = demonstrated?.evidence?.evidence || mentioned?.evidence?.evidence || '';
     let explanation = '';
 
-    if (demonstrated) {
-      status = MATCH_STATUS.matched;
-      explanation = `Your projects or experience demonstrate ${demonstrated.sectionLabel}: ${catalogSkills.join(', ')}.`;
-    } else if (mentioned) {
-      status = MATCH_STATUS.partial;
-      explanation = `Related skills are mentioned but not demonstrated in project or work context: ${catalogSkills.join(', ')}.`;
+    if (skillResults.length) {
+      if (demonstratedSkills.length === skillResults.length) {
+        status = MATCH_STATUS.matched;
+        explanation = `Your projects or experience demonstrate ${demonstratedSkills.join(', ')}.`;
+      } else if (demonstratedSkills.length || mentionedSkills.length) {
+        status = MATCH_STATUS.partial;
+        const covered = [...demonstratedSkills, ...mentionedSkills];
+        const absent = skillResults
+          .filter((result) => result.status === MATCH_STATUS.missing)
+          .map((result) => result.name);
+        explanation = `Partially supported by your resume (${covered.join(', ')}).${
+          absent.length ? ` No evidence was found for ${absent.join(', ')}.` : ''
+        }`;
+      } else {
+        status = MATCH_STATUS.missing;
+        explanation = `No evidence for ${catalogSkills.join(', ')} was found in your projects or work experience.`;
+      }
     } else {
       const terms = keyTerms(text);
       const hits = terms.filter((term) => normalize(evidenceText).includes(term));
@@ -589,12 +648,12 @@ const evaluateResponsibilities = (responsibilities, resumeContext) => {
     };
   });
 
-  const percentage = Math.round(
-    (evaluated.reduce((total, item) => total + statusScore(item.status), 0) / evaluated.length) * 100
-  );
+  const ratio = ratioOf(evaluated);
+  const percentage = ratio === null ? null : Math.round(ratio * 100);
 
   return {
     status: overallStatus(evaluated.map((item) => item.status)),
+    ratio,
     percentage,
     requirements: evaluated,
     details: evaluated.map((item) => `${item.requirement} — ${item.status}: ${item.explanation}`),
@@ -611,11 +670,11 @@ const buildRecommendations = ({
 }) => {
   const recommendations = [];
   const seen = new Set();
-  const push = (issue, requirement, evidence, action, priority) => {
+  const push = (issue, requirement, evidence, action, priority, why) => {
     const key = `${normalize(requirement)}|${normalize(action)}`;
     if (seen.has(key)) return;
     seen.add(key);
-    recommendations.push({ issue, requirement, evidence, action, priority });
+    recommendations.push({ issue, requirement, evidence, action, priority, why });
   };
 
   const role = jobTitle ? ` for the ${jobTitle} role` : ' for this role';
@@ -628,7 +687,8 @@ const buildRecommendations = ({
         item.requirement,
         item.evidence,
         `If you have genuinely used ${item.requirement}, add a short project or work bullet showing what you built or achieved with it; otherwise leave it as a skill only.`,
-        'high'
+        'high',
+        `${item.requirement} is a required skill in this job description, and a bare mention does not prove hands-on use.`
       )
     );
 
@@ -641,7 +701,8 @@ const buildRecommendations = ({
         item.requirement,
         item.evidence,
         `If you have real ${item.requirement} experience, include a truthful, specific example${role}; do not add the skill if you cannot support it.`,
-        'high'
+        'high',
+        `${item.requirement} is a required skill, so a genuine gap directly affects this role.`
       )
     );
 
@@ -654,7 +715,8 @@ const buildRecommendations = ({
         item.requirement,
         item.evidence,
         `If you already have ${item.requirement} experience, add a concise example where it is relevant; preferred skills should not be invented.`,
-        'low'
+        'low',
+        `${item.requirement} is preferred rather than mandatory, so it affects competitiveness more than eligibility.`
       )
     );
 
@@ -667,7 +729,8 @@ const buildRecommendations = ({
         item.requirement,
         item.evidence,
         'If you have the relevant experience, state the role, duration and concrete outcome in your resume. If you do not, treat this as a genuine gap.',
-        'medium'
+        'medium',
+        'The employer stated an explicit experience expectation for this role.'
       )
     );
 
@@ -680,7 +743,8 @@ const buildRecommendations = ({
         item.requirement,
         item.evidence,
         'If you actually hold this qualification, add the degree or certification with the institution and date; otherwise do not claim it.',
-        'medium'
+        'medium',
+        'The employer stated an explicit education or certification requirement.'
       )
     );
 
@@ -693,7 +757,8 @@ const buildRecommendations = ({
         item.requirement,
         item.evidence,
         'If this work is part of your background, make the matching project or internship responsibility explicit with evidence you can discuss.',
-        'medium'
+        'medium',
+        'This is a responsibility the employer expects the hire to perform.'
       )
     );
 
@@ -801,117 +866,87 @@ export const buildJobMatch = ({ resume, job }) => {
   const education = evaluateEducationRequirements(jobProfile.education || {}, resumeContext);
   const responsibilities = evaluateResponsibilities(jobProfile.responsibilities || [], resumeContext);
 
-  const categoryFrom = (key, label, max, results, evaluation) => ({
-    key,
-    label,
-    score: evaluation ? evaluation.percentage : 0,
-    max,
-    percentage: evaluation ? evaluation.percentage : 0,
-    status: evaluation ? evaluation.status : MATCH_STATUS.notSpecified,
-    details: evaluation ? evaluation.details : [],
-  });
+  const buildCategory = ({ key, label, max, ratio, status, details }) => {
+    const applicable = status !== MATCH_STATUS.notSpecified && ratio !== null;
+    return {
+      key,
+      label,
+      max,
+      applicable,
+      ratio: applicable ? ratio : null,
+      percentage: applicable ? Math.round(ratio * 100) : null,
+      score: applicable ? Math.round(ratio * max) : 0,
+      status,
+      details: details || [],
+    };
+  };
 
-  const requiredScore = requiredSkillResults.length
-    ? Math.round(
-        (requiredSkillResults.reduce((total, item) => total + statusScore(item.status), 0) /
-          requiredSkillResults.length) *
-          100
-      )
-    : 100;
-  const preferredScore = preferredSkillResults.length
-    ? Math.round(
-        (preferredSkillResults.reduce((total, item) => total + statusScore(item.status), 0) /
-          preferredSkillResults.length) *
-          100
-      )
-    : 100;
+  const requiredRatio = ratioOf(requiredSkillResults);
+  const preferredRatio = ratioOf(preferredSkillResults);
 
   const scoreBreakdown = [
-    {
-      ...categoryFrom(
-        'requiredSkills',
-        'Required Skills Alignment',
-        JOB_MATCH_WEIGHTS.requiredSkills,
-        requiredSkillResults,
-        requiredSkillResults.length
-          ? {
-              percentage: requiredScore,
-              status: overallStatus(requiredSkillResults.map((item) => item.status)),
-              details: requiredSkillResults.map(
-                (item) => `${item.requirement} — ${item.status}: ${item.explanation}`
-              ),
-            }
-          : {
-              percentage: 100,
-              status: MATCH_STATUS.notSpecified,
-              details: ['The employer did not list specific required skills, so this category was not penalized.'],
-            }
-      ),
-      score: Math.round((requiredScore / 100) * JOB_MATCH_WEIGHTS.requiredSkills),
-    },
-    {
-      ...categoryFrom(
-        'preferredSkills',
-        'Preferred Skills Alignment',
-        JOB_MATCH_WEIGHTS.preferredSkills,
-        preferredSkillResults,
-        preferredSkillResults.length
-          ? {
-              percentage: preferredScore,
-              status: overallStatus(preferredSkillResults.map((item) => item.status)),
-              details: preferredSkillResults.map(
-                (item) => `${item.requirement} — ${item.status}: ${item.explanation}`
-              ),
-            }
-          : {
-              percentage: 100,
-              status: MATCH_STATUS.notSpecified,
-              details: ['The employer did not list preferred skills, so this category was not penalized.'],
-            }
-      ),
-      score: Math.round((preferredScore / 100) * JOB_MATCH_WEIGHTS.preferredSkills),
-    },
-    {
-      ...categoryFrom('experience', 'Experience Alignment', JOB_MATCH_WEIGHTS.experience, [], experience),
-      score: Math.round((experience.percentage / 100) * JOB_MATCH_WEIGHTS.experience),
-    },
-    {
-      ...categoryFrom('education', 'Education Alignment', JOB_MATCH_WEIGHTS.education, [], education),
-      score: Math.round((education.percentage / 100) * JOB_MATCH_WEIGHTS.education),
-    },
-    {
-      ...categoryFrom(
-        'responsibilities',
-        'Responsibilities & Project Evidence',
-        JOB_MATCH_WEIGHTS.responsibilities,
-        [],
-        responsibilities
-      ),
-      score: Math.round((responsibilities.percentage / 100) * JOB_MATCH_WEIGHTS.responsibilities),
-    },
+    buildCategory({
+      key: 'requiredSkills',
+      label: 'Required Skills Alignment',
+      max: JOB_MATCH_WEIGHTS.requiredSkills,
+      ratio: requiredRatio,
+      status: requiredSkillResults.length
+        ? overallStatus(requiredSkillResults.map((item) => item.status))
+        : MATCH_STATUS.notSpecified,
+      details: requiredSkillResults.length
+        ? requiredSkillResults.map((item) => `${item.requirement} — ${item.status}: ${item.explanation}`)
+        : ['The employer did not list specific required skills, so this category was not scored.'],
+    }),
+    buildCategory({
+      key: 'preferredSkills',
+      label: 'Preferred Skills Alignment',
+      max: JOB_MATCH_WEIGHTS.preferredSkills,
+      ratio: preferredRatio,
+      status: preferredSkillResults.length
+        ? overallStatus(preferredSkillResults.map((item) => item.status))
+        : MATCH_STATUS.notSpecified,
+      details: preferredSkillResults.length
+        ? preferredSkillResults.map((item) => `${item.requirement} — ${item.status}: ${item.explanation}`)
+        : ['The employer did not list preferred skills, so this category was not scored.'],
+    }),
+    buildCategory({
+      key: 'experience',
+      label: 'Experience Alignment',
+      max: JOB_MATCH_WEIGHTS.experience,
+      ratio: experience.ratio ?? null,
+      status: experience.status,
+      details: experience.details,
+    }),
+    buildCategory({
+      key: 'education',
+      label: 'Education Alignment',
+      max: JOB_MATCH_WEIGHTS.education,
+      ratio: education.ratio ?? null,
+      status: education.status,
+      details: education.details,
+    }),
+    buildCategory({
+      key: 'responsibilities',
+      label: 'Responsibilities & Project Evidence',
+      max: JOB_MATCH_WEIGHTS.responsibilities,
+      ratio: responsibilities.ratio ?? null,
+      status: responsibilities.status,
+      details: responsibilities.details,
+    }),
   ];
 
   // Normalize only over categories the employer actually specified. An empty
-  // category is not a free pass, and a JD with no usable requirements is not a
-  // perfect match.
-  const specifiedCategories = scoreBreakdown.filter(
-    (item) => item.status !== MATCH_STATUS.notSpecified
-  );
-  const specifiedWeight = specifiedCategories.reduce((total, item) => total + item.max, 0);
-  const overallScore = specifiedWeight
-    ? Math.min(
-        100,
-        Math.max(
-          0,
-          Math.round(
-            specifiedCategories.reduce((total, item) => total + item.score, 0) /
-              specifiedWeight *
-              100
-          )
-        )
-      )
-    : 0;
-  const assessment = matchLabelFor(overallScore);
+  // category is never a free pass, and a JD with no usable requirements cannot
+  // produce a score. When nothing meaningful is evaluable, the overall score is
+  // null so the UI can say "Insufficient information" instead of showing 0%.
+  const applicableCategories = scoreBreakdown.filter((item) => item.applicable);
+  const applicableWeight = applicableCategories.reduce((total, item) => total + item.max, 0);
+  const earnedWeight = applicableCategories.reduce((total, item) => total + item.score, 0);
+  const overallScore = applicableWeight
+    ? Math.min(100, Math.max(0, Math.round((earnedWeight / applicableWeight) * 100)))
+    : null;
+  const assessment =
+    overallScore === null ? INSUFFICIENT_INFORMATION_LABEL : matchLabelFor(overallScore);
   const matchedRequiredCount = requiredSkillResults.filter(
     (item) => item.status === MATCH_STATUS.matched
   ).length;
@@ -923,16 +958,22 @@ export const buildJobMatch = ({ resume, job }) => {
   ).length;
 
   const summaryParts = [];
-  if (requiredSkillResults.length) {
+  if (overallScore === null) {
     summaryParts.push(
-      `${matchedRequiredCount} of ${requiredSkillResults.length} required skills are demonstrated in your resume`
+      'the job description does not contain enough specific requirements to calculate a meaningful match'
     );
   } else {
-    summaryParts.push('no specific required skills were listed by the employer');
+    if (requiredSkillResults.length) {
+      summaryParts.push(
+        `${matchedRequiredCount} of ${requiredSkillResults.length} required skills are demonstrated in your resume`
+      );
+    } else {
+      summaryParts.push('no specific required skills were listed by the employer');
+    }
+    if (missingRequiredCount) summaryParts.push(`${missingRequiredCount} required skill(s) were not identified`);
+    if (partialCount) summaryParts.push(`${partialCount} requirement(s) have partial evidence`);
+    if (!summaryParts.length) summaryParts.push('the extracted requirements were limited');
   }
-  if (missingRequiredCount) summaryParts.push(`${missingRequiredCount} required skill(s) were not identified`);
-  if (partialCount) summaryParts.push(`${partialCount} requirement(s) have partial evidence`);
-  if (!summaryParts.length) summaryParts.push('the extracted requirements were limited');
 
   const recommendations = buildRecommendations({
     jobTitle,
@@ -957,6 +998,8 @@ export const buildJobMatch = ({ resume, job }) => {
     aiGenerated: false,
     overallScore,
     assessment,
+    insufficientInformation: overallScore === null,
+    applicableWeight,
     summary: `${summaryParts.join('; ')}.`,
     limitationNote:
       'This is an internal rule-based compatibility estimate, not an employer’s actual ATS score. It does not guarantee selection or an interview. Only requirements present in the supplied job description are evaluated, and categories the employer did not specify are not penalized.',
@@ -1030,6 +1073,6 @@ export const toSkillGapContext = (match) => {
       ...byStatus(match?.preferredSkills, MATCH_STATUS.partial),
     ],
     missingRequiredSkills: byStatus(match?.requiredSkills, MATCH_STATUS.missing),
-    note: 'This context is saved with the match and can be read securely by the Skill Gap module through /api/job-matches/:matchId/skill-gap-context.',
+    note: 'This context is saved with the match and can be read securely by the Skill Gap module through /api/jobs/matches/:id/skill-gap-context.',
   };
 };

@@ -1,11 +1,9 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   AlertCircle,
   ArrowRight,
   Briefcase,
-  CheckCircle2,
-  Clock3,
   FileText,
   GitCompareArrows,
   LoaderCircle,
@@ -13,7 +11,6 @@ import {
   Save,
   Search,
   Trash2,
-  XCircle,
 } from 'lucide-react';
 import api from '../services/api';
 
@@ -82,8 +79,19 @@ const STATUS_STYLE = {
   'Partially Matched': 'bg-amber-50 text-amber-700 border-amber-200',
   Missing: 'bg-red-50 text-red-700 border-red-200',
   Uncertain: 'bg-slate-100 text-slate-600 border-slate-200',
+  'Not Specified': 'bg-slate-100 text-slate-600 border-slate-200',
   'Not specified by employer': 'bg-slate-100 text-slate-600 border-slate-200',
+  'Strong Match': 'bg-sage text-primary border-sage',
+  'Excellent Match': 'bg-sage text-primary border-sage',
+  'Good Match': 'bg-sage text-primary border-sage',
+  'Moderate Match': 'bg-amber-50 text-amber-700 border-amber-200',
+  'Partial Match': 'bg-amber-50 text-amber-700 border-amber-200',
+  'Low Match': 'bg-red-50 text-red-700 border-red-200',
+  'Insufficient Information': 'bg-slate-100 text-slate-600 border-slate-200',
 };
+
+const formatScore = (value) =>
+  value === null || value === undefined || !Number.isFinite(Number(value)) ? 'Not available' : `${value}%`;
 
 const priorityStyle = {
   high: 'bg-red-50 text-red-700',
@@ -99,18 +107,27 @@ function StatusBadge({ status }) {
   );
 }
 
-function ScoreRing({ score }) {
-  const safe = Math.max(0, Math.min(100, Number(score) || 0));
+function ScoreRing({ score, insufficient }) {
+  const hasScore = !insufficient && score !== null && score !== undefined && Number.isFinite(Number(score));
+  const safe = hasScore ? Math.max(0, Math.min(100, Number(score))) : 0;
   return (
     <div
       className="w-28 h-28 rounded-full grid place-items-center"
-      style={{ background: `conic-gradient(#2F5D50 ${safe * 3.6}deg, #E5E7EB 0deg)` }}
-      aria-label={`Overall match score ${safe}%`}
+      style={{
+        background: hasScore
+          ? `conic-gradient(#2F5D50 ${safe * 3.6}deg, #E5E7EB 0deg)`
+          : 'conic-gradient(#E5E7EB 360deg, #E5E7EB 0deg)',
+      }}
+      aria-label={hasScore ? `Overall match score ${safe}%` : 'Insufficient information to calculate match'}
     >
       <div className="w-20 h-20 rounded-full bg-white grid place-items-center border border-borderc">
-        <div className="text-center">
-          <div className="font-heading text-[24px] font-bold text-charcoal leading-none">{safe}%</div>
-          <div className="text-[10px] text-muted mt-1">Match</div>
+        <div className="text-center px-2">
+          <div className="font-heading text-[22px] font-bold text-charcoal leading-none">
+            {hasScore ? `${safe}%` : '—'}
+          </div>
+          <div className="text-[10px] text-muted mt-1 leading-tight">
+            {hasScore ? 'Match' : 'Not enough info'}
+          </div>
         </div>
       </div>
     </div>
@@ -156,13 +173,32 @@ export default function ATSChecker() {
   const [currentMatch, setCurrentMatch] = useState(null);
   const [compareIds, setCompareIds] = useState([]);
   const [compareResult, setCompareResult] = useState(null);
-  const [loading, setLoading] = useState({ init: true, analyze: false, save: false, compare: false });
+  const [loading, setLoading] = useState({ init: true, analyze: false, save: false, match: false, compare: false, open: false });
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  // Monotonic tokens prevent an older async response from overwriting a newer
+  // selection (for example, opening two reports quickly).
+  const initSeq = useRef(0);
+  const jobSeq = useRef(0);
+  const matchSeq = useRef(0);
+  const compareSeq = useRef(0);
 
   const selectedResume = useMemo(() => resumes.find((item) => item.id === selectedResumeId) || null, [resumes, selectedResumeId]);
 
+  const clearMatchParam = () => {
+    if (!searchParams.get('matchId')) return;
+    setSearchParams((params) => {
+      params.delete('matchId');
+      return params;
+    }, { replace: true });
+  };
+
   const loadInitial = async () => {
+    const token = ++initSeq.current;
+    // A manual refresh starts a new view of the data; cancel any older
+    // job or match request that could otherwise land afterwards.
+    jobSeq.current += 1;
+    matchSeq.current += 1;
     setLoading((state) => ({ ...state, init: true }));
     setError('');
     try {
@@ -171,6 +207,7 @@ export default function ATSChecker() {
         api.get('/jobs'),
         api.get('/jobs/matches/history'),
       ]);
+      if (token !== initSeq.current) return;
       const resumeItems = resumeRes.data.resumes || [];
       const jobItems = jobRes.data.jobs || [];
       const matchItems = matchRes.data.matches || [];
@@ -181,85 +218,152 @@ export default function ATSChecker() {
       const qResume = searchParams.get('resumeId');
       const qJob = searchParams.get('jobId');
       const qMatch = searchParams.get('matchId');
-      const defaultResume = resumeItems.find((item) => item.id === qResume) || resumeItems[0];
-      if (defaultResume) setSelectedResumeId(defaultResume.id);
-      const defaultJob = jobItems.find((item) => item.id === qJob);
-      if (defaultJob) {
-        setSelectedJobId(defaultJob.id);
-        setJobForm(formFromJob(defaultJob));
-        setJobPreview(defaultJob);
+
+      const resumeCandidate =
+        resumeItems.find((item) => item.id === qResume) ||
+        resumeItems.find((item) => item.id === selectedResumeId) ||
+        resumeItems[0];
+      if (resumeCandidate) setSelectedResumeId(resumeCandidate.id);
+
+      const jobCandidate = jobItems.find((item) => item.id === qJob);
+      if (jobCandidate) {
+        setSelectedJobId(jobCandidate.id);
+        setJobPreview(jobCandidate);
+        setJobForm(formFromJob(jobCandidate));
+      } else if (selectedJobId && !jobItems.some((item) => item.id === selectedJobId)) {
+        setSelectedJobId('');
+        setJobPreview(null);
       }
+
       if (qMatch) {
         const detail = await api.get(`/jobs/matches/${qMatch}`);
-        setCurrentMatch(detail.data.match);
-        if (detail.data.match?.resumeId) setSelectedResumeId(detail.data.match.resumeId);
-        if (detail.data.match?.jobId) setSelectedJobId(detail.data.match.jobId);
+        if (token !== initSeq.current) return;
+        const match = detail.data.match;
+        setCurrentMatch(match);
+        if (match?.resumeId) setSelectedResumeId(match.resumeId);
+
+        let matchJob = match?.jobId
+          ? jobItems.find((item) => item.id === match.jobId)
+          : null;
+        if (!matchJob && match?.jobId) {
+          try {
+            const jobRes = await api.get(`/jobs/${match.jobId}`);
+            matchJob = jobRes.data.job;
+          } catch {
+            matchJob = null;
+          }
+          if (token !== initSeq.current) return;
+        }
+        if (matchJob) {
+          setSelectedJobId(matchJob.id);
+          setJobPreview(matchJob);
+          setJobForm(formFromJob(matchJob));
+        } else if (match?.jobSnapshot) {
+          // The saved report remains usable when the original job record was deleted.
+          setSelectedJobId('');
+          setJobPreview({
+            title: match.jobSnapshot.title || match.jobTitle || '',
+            company: match.jobSnapshot.company || '',
+            requirements: match.jobSnapshot.requirements || {},
+          });
+          setJobForm(EMPTY_JOB);
+        }
       }
     } catch (err) {
-      setError(err.message || 'Unable to load Job Description Matcher data.');
+      if (token === initSeq.current) setError(err.message || 'Unable to load Job Description Matcher data.');
     } finally {
-      setLoading((state) => ({ ...state, init: false }));
+      if (token === initSeq.current) setLoading((state) => ({ ...state, init: false }));
     }
   };
 
   useEffect(() => { loadInitial(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const updateJobField = (field, value) => {
+    // Editing the form invalidates any in-flight extraction, save or report.
+    matchSeq.current += 1;
+    jobSeq.current += 1;
+    clearMatchParam();
     if (selectedJobId) {
       setSelectedJobId('');
       setJobPreview(null);
       setNotice('You are editing a saved job description as a new unsaved job. Save it to keep a reusable version.');
     }
+    setCurrentMatch(null);
+    setCompareResult(null);
     setJobForm((state) => ({ ...state, [field]: value }));
   };
 
   const loadJob = async (jobId) => {
+    const token = ++jobSeq.current;
     if (!jobId) {
       setSelectedJobId('');
       setJobPreview(null);
       setJobForm(EMPTY_JOB);
+      setSearchParams((params) => {
+        params.delete('jobId');
+        params.delete('matchId');
+        return params;
+      }, { replace: true });
       return;
     }
     setError('');
     try {
       const res = await api.get(`/jobs/${jobId}`);
+      if (token !== jobSeq.current) return;
       const job = res.data.job;
       setSelectedJobId(job.id);
       setJobPreview(job);
       setJobForm(formFromJob(job));
+      setSearchParams((params) => {
+        params.set('jobId', job.id);
+        params.delete('matchId');
+        return params;
+      }, { replace: true });
     } catch (err) {
-      setError(err.message || 'Unable to load the saved job description.');
+      if (token === jobSeq.current) setError(err.message || 'Unable to load the saved job description.');
     }
   };
 
   const analyzeDescription = async () => {
+    const token = ++jobSeq.current;
     setLoading((state) => ({ ...state, analyze: true }));
     setError('');
     setNotice('');
     try {
       const res = await api.post('/jobs/analyze', buildJobPayload(jobForm));
+      if (token !== jobSeq.current) return;
+      setCurrentMatch(null);
       setJobPreview({ ...res.data, id: selectedJobId || res.data.id, description: res.data.content });
       setNotice('Job description analyzed. Review extracted requirements before saving or matching.');
     } catch (err) {
-      setError(err.message || 'Unable to analyze the job description.');
+      if (token === jobSeq.current) setError(err.message || 'Unable to analyze the job description.');
     } finally {
       setLoading((state) => ({ ...state, analyze: false }));
     }
   };
 
   const saveDescription = async () => {
+    const token = ++jobSeq.current;
     setLoading((state) => ({ ...state, save: true }));
     setError('');
     setNotice('');
     try {
       const res = await api.post('/jobs/save', buildJobPayload(jobForm));
+      if (token !== jobSeq.current) return;
       const job = res.data.job;
       setJobs((prev) => [job, ...prev.filter((item) => item.id !== job.id)]);
       setSelectedJobId(job.id);
       setJobPreview(job);
+      setCurrentMatch(null);
+      setCompareResult(null);
+      setSearchParams((params) => {
+        params.set('jobId', job.id);
+        params.delete('matchId');
+        return params;
+      }, { replace: true });
       setNotice('Job description saved. You can reuse it for future resume comparisons.');
     } catch (err) {
-      setError(err.message || 'Unable to save the job description.');
+      if (token === jobSeq.current) setError(err.message || 'Unable to save the job description.');
     } finally {
       setLoading((state) => ({ ...state, save: false }));
     }
@@ -267,59 +371,118 @@ export default function ATSChecker() {
 
   const runMatch = async ({ save }) => {
     if (!selectedResumeId) return setError('Select an uploaded resume before matching.');
-    setLoading((state) => ({ ...state, [save ? 'save' : 'analyze']: true }));
+    const hasStructured = Object.entries(jobForm).some(
+      ([key, value]) => key !== 'description' && String(value || '').trim()
+    );
+    if (!String(jobForm.description || '').trim() && !hasStructured) {
+      return setError('Add a job description or structured job details before matching.');
+    }
+    const token = ++matchSeq.current;
+    const resumeId = selectedResumeId;
+    const formSnapshot = jobForm;
+    setLoading((state) => ({ ...state, match: true }));
     setError('');
     setNotice('');
     try {
       let jobId = selectedJobId;
       if (!jobId) {
-        const saveRes = await api.post('/jobs/save', buildJobPayload(jobForm));
+        const saveRes = await api.post('/jobs/save', buildJobPayload(formSnapshot));
+        if (token !== matchSeq.current) return;
         const job = saveRes.data.job;
         jobId = job.id;
         setJobs((prev) => [job, ...prev.filter((item) => item.id !== job.id)]);
         setSelectedJobId(job.id);
         setJobPreview(job);
       }
+      // The saved job description is the single source of truth. The backend
+      // must not receive a second, possibly stale, JD payload alongside it.
       const endpoint = save ? '/jobs/matches/save' : '/jobs/matches/analyze';
-      const res = await api.post(endpoint, { resumeId: selectedResumeId, jobId, ...buildJobPayload(jobForm) });
+      const res = await api.post(endpoint, { resumeId, jobId });
+      if (token !== matchSeq.current) return;
       if (save) {
         const match = res.data.match;
         setCurrentMatch(match);
         setMatches((prev) => [match, ...prev.filter((item) => item.id !== match.id)]);
         setSearchParams((params) => {
-          params.set('resumeId', selectedResumeId);
+          params.set('resumeId', resumeId);
           params.set('jobId', jobId);
           params.set('matchId', match.id);
           return params;
         });
         setNotice('Match report saved to your history.');
       } else {
-        setCurrentMatch(res.data.result);
+        const result = res.data.result;
+        setCurrentMatch({
+          ...result,
+          resumeId,
+          jobId,
+          saved: false,
+        });
+        setSearchParams((params) => {
+          params.set('resumeId', resumeId);
+          params.set('jobId', jobId);
+          params.delete('matchId');
+          return params;
+        }, { replace: true });
         setNotice('Match computed. Save it if you want to reopen or compare it later.');
       }
     } catch (err) {
-      setError(err.message || 'Unable to compare the resume with this job.');
+      if (token === matchSeq.current) setError(err.message || 'Unable to compare the resume with this job.');
     } finally {
-      setLoading((state) => ({ ...state, [save ? 'save' : 'analyze']: false }));
+      setLoading((state) => ({ ...state, match: false }));
     }
   };
 
   const openMatch = async (matchId) => {
+    const token = ++matchSeq.current;
     setError('');
+    setNotice('');
+    setLoading((state) => ({ ...state, open: true }));
     try {
       const res = await api.get(`/jobs/matches/${matchId}`);
+      if (token !== matchSeq.current) return;
       const match = res.data.match;
+
+      let job = null;
+      if (match.jobId) {
+        try {
+          const jobRes = await api.get(`/jobs/${match.jobId}`);
+          job = jobRes.data.job;
+        } catch {
+          job = null;
+        }
+        if (token !== matchSeq.current) return;
+      }
+
       setCurrentMatch(match);
       if (match.resumeId) setSelectedResumeId(match.resumeId);
-      if (match.jobId) await loadJob(match.jobId);
+      if (job) {
+        setSelectedJobId(job.id);
+        setJobPreview(job);
+        setJobForm(formFromJob(job));
+      } else if (match.jobSnapshot) {
+        // The saved report still works if its original job record was removed.
+        setSelectedJobId('');
+        setJobPreview({
+          title: match.jobSnapshot.title || match.jobTitle || '',
+          company: match.jobSnapshot.company || '',
+          requirements: match.jobSnapshot.requirements || {},
+        });
+        setJobForm(EMPTY_JOB);
+        setNotice('The original saved job description is unavailable, so this report is shown from its saved snapshot.');
+      }
       setSearchParams((params) => {
         params.set('matchId', match.id);
         if (match.resumeId) params.set('resumeId', match.resumeId);
+        else params.delete('resumeId');
         if (match.jobId) params.set('jobId', match.jobId);
+        else params.delete('jobId');
         return params;
       });
     } catch (err) {
-      setError(err.message || 'Unable to open the match report.');
+      if (token === matchSeq.current) setError(err.message || 'Unable to open the match report.');
+    } finally {
+      if (token === matchSeq.current) setLoading((state) => ({ ...state, open: false }));
     }
   };
 
@@ -330,6 +493,11 @@ export default function ATSChecker() {
       setMatches((prev) => prev.filter((item) => item.id !== matchId));
       if (currentMatch?.id === matchId) setCurrentMatch(null);
       setCompareIds((prev) => prev.filter((id) => id !== matchId));
+      setCompareResult((prev) => (prev || []).filter((item) => item.id !== matchId));
+      setSearchParams((params) => {
+        if (params.get('matchId') === matchId) params.delete('matchId');
+        return params;
+      });
     } catch (err) {
       setError(err.message || 'Unable to delete the match report.');
     }
@@ -339,28 +507,42 @@ export default function ATSChecker() {
     if (!window.confirm('Delete this saved job description and its related matches?')) return;
     try {
       await api.delete(`/jobs/${jobId}`);
+      const removedMatchIds = matches.filter((item) => item.jobId === jobId).map((item) => item.id);
+      matchSeq.current += 1;
+      compareSeq.current += 1;
       setJobs((prev) => prev.filter((item) => item.id !== jobId));
       setMatches((prev) => prev.filter((item) => item.jobId !== jobId));
+      setCompareIds((prev) => prev.filter((id) => !removedMatchIds.includes(id)));
+      setCompareResult((prev) => (prev || []).filter((item) => !removedMatchIds.includes(item.id)));
       if (selectedJobId === jobId) { setSelectedJobId(''); setJobPreview(null); setJobForm(EMPTY_JOB); }
       if (currentMatch?.jobId === jobId) setCurrentMatch(null);
+      setSearchParams((params) => {
+        if (params.get('jobId') === jobId) params.delete('jobId');
+        if (removedMatchIds.includes(params.get('matchId'))) params.delete('matchId');
+        return params;
+      });
     } catch (err) {
       setError(err.message || 'Unable to delete the job description.');
     }
   };
 
   const toggleCompare = (id) => {
+    compareSeq.current += 1;
     setCompareIds((prev) => prev.includes(id) ? prev.filter((item) => item !== id) : prev.length >= 4 ? prev : [...prev, id]);
   };
 
   const runCompare = async () => {
     if (compareIds.length < 2) return setError('Select at least two saved match reports to compare.');
+    const token = ++compareSeq.current;
+    const ids = [...compareIds];
     setLoading((state) => ({ ...state, compare: true }));
     setError('');
     try {
-      const res = await api.post('/jobs/matches/compare', { ids: compareIds });
+      const res = await api.post('/jobs/matches/compare', { ids });
+      if (token !== compareSeq.current) return;
       setCompareResult(res.data.matches || []);
     } catch (err) {
-      setError(err.message || 'Unable to compare selected matches.');
+      if (token === compareSeq.current) setError(err.message || 'Unable to compare selected matches.');
     } finally {
       setLoading((state) => ({ ...state, compare: false }));
     }
@@ -401,7 +583,19 @@ export default function ATSChecker() {
               <div className="grid sm:grid-cols-2 gap-4">
                 <div>
                   <label className="text-xs font-medium text-muted mb-1 block">Resume to compare</label>
-                  <select value={selectedResumeId} onChange={(e) => { setSelectedResumeId(e.target.value); setCurrentMatch(null); setCompareResult(null); }} className="w-full rounded-[8px] bg-surface border border-borderc px-3 py-2.5 text-sm text-charcoal">
+                  <select value={selectedResumeId} onChange={(e) => {
+                    matchSeq.current += 1;
+                    const nextResumeId = e.target.value;
+                    setSearchParams((params) => {
+                      if (nextResumeId) params.set('resumeId', nextResumeId);
+                      else params.delete('resumeId');
+                      params.delete('matchId');
+                      return params;
+                    }, { replace: true });
+                    setSelectedResumeId(nextResumeId);
+                    setCurrentMatch(null);
+                    setCompareResult(null);
+                  }} className="w-full rounded-[8px] bg-surface border border-borderc px-3 py-2.5 text-sm text-charcoal">
                     <option value="">Select an uploaded resume</option>
                     {resumes.map((resume) => (
                       <option key={resume.id} value={resume.id}>
@@ -414,7 +608,7 @@ export default function ATSChecker() {
                 <div>
                   <label className="text-xs font-medium text-muted mb-1 block">Saved job description</label>
                   <div className="flex gap-2">
-                    <select value={selectedJobId} onChange={(e) => { setCurrentMatch(null); setCompareResult(null); loadJob(e.target.value); }} className="w-full rounded-[8px] bg-surface border border-borderc px-3 py-2.5 text-sm text-charcoal">
+                    <select value={selectedJobId} onChange={(e) => { matchSeq.current += 1; setCurrentMatch(null); setCompareResult(null); loadJob(e.target.value); }} className="w-full rounded-[8px] bg-surface border border-borderc px-3 py-2.5 text-sm text-charcoal">
                       <option value="">New / unsaved job description</option>
                       {jobs.map((job) => (
                         <option key={job.id} value={job.id}>{job.title || 'Untitled role'}{job.company ? ` — ${job.company}` : ''}</option>
@@ -475,11 +669,11 @@ export default function ATSChecker() {
                 <button onClick={saveDescription} disabled={loading.save} className="inline-flex items-center gap-2 px-4 py-2.5 rounded-[8px] border border-borderc bg-white text-sm font-medium text-charcoal hover:bg-surface disabled:opacity-50">
                   <Save size={14} /> Save JD
                 </button>
-                <button onClick={() => runMatch({ save: false })} disabled={loading.analyze} className="inline-flex items-center gap-2 px-4 py-2.5 rounded-[8px] bg-primary text-white text-sm font-medium hover:bg-secondary disabled:opacity-50">
-                  {loading.analyze ? <LoaderCircle size={14} className="animate-spin" /> : <Briefcase size={14} />} Check Match
+                <button onClick={() => runMatch({ save: false })} disabled={loading.match} className="inline-flex items-center gap-2 px-4 py-2.5 rounded-[8px] bg-primary text-white text-sm font-medium hover:bg-secondary disabled:opacity-50">
+                  {loading.match ? <LoaderCircle size={14} className="animate-spin" /> : <Briefcase size={14} />} Check Match
                 </button>
-                <button onClick={() => runMatch({ save: true })} disabled={loading.save} className="inline-flex items-center gap-2 px-4 py-2.5 rounded-[8px] border border-primary text-primary text-sm font-medium hover:bg-sage disabled:opacity-50">
-                  <Save size={14} /> Save Match Report
+                <button onClick={() => runMatch({ save: true })} disabled={loading.match} className="inline-flex items-center gap-2 px-4 py-2.5 rounded-[8px] border border-primary text-primary text-sm font-medium hover:bg-sage disabled:opacity-50">
+                  {loading.match ? <LoaderCircle size={14} className="animate-spin" /> : <Save size={14} />} Save Match Report
                 </button>
               </div>
             </div>
@@ -508,6 +702,16 @@ export default function ATSChecker() {
                   <div><p className="font-medium text-charcoal mb-1">Education / Certifications</p>{(previewRequirements.education?.requirements || []).length || (previewRequirements.education?.certifications || []).length ? [...(previewRequirements.education?.requirements || []), ...(previewRequirements.education?.certifications || [])].map((r, i) => <p key={`${r.text || r.name}-${i}`}>• {r.text || r.name}</p>) : <p>Not specified by employer.</p>}</div>
                   <div><p className="font-medium text-charcoal mb-1">Responsibilities</p>{(previewRequirements.responsibilities || []).length ? previewRequirements.responsibilities.slice(0, 4).map((r) => <p key={r.id || r.text}>• {r.text}</p>) : <p>No explicit responsibilities extracted.</p>}</div>
                 </div>
+                {((jobPreview.extractionWarnings || previewRequirements.extractionWarnings || []).length > 0) && (
+                  <div className="mt-4 rounded-[10px] border border-amber-200 bg-amber-50 px-3 py-2 text-[12px] text-amber-800">
+                    <p className="font-medium mb-1 inline-flex items-center gap-1"><AlertCircle size={13} /> Extraction review</p>
+                    <ul className="list-disc pl-4 space-y-1">
+                      {(jobPreview.extractionWarnings || previewRequirements.extractionWarnings || []).map((warning, index) => (
+                        <li key={index}>{warning}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
               </div>
             )}
           </div>
@@ -520,27 +724,64 @@ export default function ATSChecker() {
                     <p className="text-xs uppercase tracking-wide text-muted font-semibold">Match report</p>
                     <h2 className="font-heading text-[18px] font-semibold text-charcoal">{currentMatch.jobTitle || currentMatch.jobSnapshot?.title || 'Job match'}</h2>
                     <p className="text-sm text-muted">{currentMatch.companyName || currentMatch.jobSnapshot?.company || 'Company not specified'}</p>
-                    <p className="text-[11px] text-muted mt-1">Resume: {currentMatch.resumeSnapshot?.originalFileName || selectedResume?.originalFileName || 'Selected resume'} • {currentMatch.createdAt ? new Date(currentMatch.createdAt).toLocaleString() : 'Not saved yet'}</p>
+                    <div className="text-[11px] text-muted mt-1 space-y-0.5">
+                      <p>Resume: {currentMatch.resumeSnapshot?.originalFileName || selectedResume?.originalFileName || 'Selected resume'}
+                        {(currentMatch.resumeSnapshot?.createdAt || selectedResume?.createdAt) ? ` (uploaded ${new Date(currentMatch.resumeSnapshot?.createdAt || selectedResume.createdAt).toLocaleDateString()})` : ''}
+                      </p>
+                      <p>
+                        {currentMatch.saved === false
+                          ? 'Computed now (not saved)'
+                          : `Saved ${currentMatch.createdAt ? new Date(currentMatch.createdAt).toLocaleString() : ''}`}
+                        {' • '}
+                        Engine: {currentMatch.engine || 'rule-based'} v{currentMatch.version || '—'}
+                      </p>
+                    </div>
                   </div>
-                  <ScoreRing score={currentMatch.overallScore} />
+                  <ScoreRing score={currentMatch.overallScore} insufficient={currentMatch.insufficientInformation} />
                 </div>
                 <div className="mt-4 flex flex-wrap items-center gap-2">
-                  <StatusBadge status={currentMatch.assessment} />
-                  <span className="text-[11px] text-muted">Engine: {currentMatch.engine}/{currentMatch.version || '1.0.0'}</span>
-                  {currentMatch.aiGenerated === false && <span className="text-[11px] text-muted">Not AI-generated</span>}
+                  <StatusBadge status={currentMatch.assessment || 'Insufficient Information'} />
+                  {currentMatch.aiGenerated === false && <span className="text-[11px] text-muted">Rule-based, not AI-generated</span>}
                 </div>
+                {(currentMatch.insufficientInformation || currentMatch.overallScore === null) && (
+                  <p className="text-sm text-amber-700 bg-amber-50 border border-amber-200 rounded-[8px] px-3 py-2 mt-3">
+                    Insufficient information to calculate a meaningful match. The job description does not contain enough specific, verifiable requirements.
+                  </p>
+                )}
                 <p className="text-sm text-muted mt-4">{currentMatch.summary}</p>
                 <div className="mt-4 space-y-3">
-                  {(currentMatch.scoreBreakdown || []).map((item) => (
-                    <div key={item.key}>
-                      <div className="flex items-center justify-between text-[12px] mb-1"><span className="text-charcoal">{item.label}</span><span className="text-muted">{item.score}/{item.max}</span></div>
-                      <div className="h-2 bg-surface rounded-full overflow-hidden"><div className="h-full bg-primary rounded-full" style={{ width: `${item.percentage || 0}%` }} /></div>
-                    </div>
-                  ))}
+                  {(currentMatch.scoreBreakdown || []).map((item) => {
+                    const applicable = item.applicable !== false && item.status !== 'Not Specified';
+                    const percentage = applicable && Number.isFinite(Number(item.percentage)) ? Number(item.percentage) : 0;
+                    return (
+                      <div key={item.key}>
+                        <div className="flex items-center justify-between text-[12px] mb-1 gap-3">
+                          <span className="text-charcoal">{item.label}</span>
+                          <span className="text-muted text-right">
+                            {applicable ? (
+                              <>
+                                {item.score}/{item.max} • {percentage}%
+                                {item.status === 'Uncertain' && <span className="ml-1 text-slate-500">(uncertain)</span>}
+                              </>
+                            ) : (
+                              <span className="text-slate-500">Not specified — not scored</span>
+                            )}
+                          </span>
+                        </div>
+                        <div className="h-2 bg-surface rounded-full overflow-hidden">
+                          <div
+                            className={`h-full rounded-full ${applicable ? 'bg-primary' : 'bg-slate-200'}`}
+                            style={{ width: `${applicable ? percentage : 0}%` }}
+                          />
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
                 <div className="mt-4 p-3 rounded-[10px] bg-surface text-[12px] text-muted">
-                  <p className="font-medium text-charcoal mb-1">Limitations</p>
-                  <p>{currentMatch.limitationNote || 'This is an internal rule-based compatibility estimate, not an employer ATS score.'}</p>
+                  <p className="font-medium text-charcoal mb-1">What this score means</p>
+                  <p>This is an internal rule-based compatibility estimate between your selected resume version and this job description. It is not an employer ATS score and does not guarantee an interview. Categories marked Not Specified are excluded and the remaining weights are re-normalized.</p>
+                  <p className="mt-2">{currentMatch.limitationNote || 'Only requirements present in the supplied job description are evaluated.'}</p>
                 </div>
                 <div className="mt-4 flex flex-wrap gap-2">
                   {currentMatch.id || currentMatch._id ? (
@@ -571,9 +812,9 @@ export default function ATSChecker() {
                 {matches.length ? matches.map((match) => (
                   <div key={match.id} className={`border rounded-[10px] p-3 ${currentMatch?.id === match.id ? 'border-primary bg-sage/20' : 'border-borderc'}`}>
                     <div className="flex items-start justify-between gap-2">
-                      <button onClick={() => openMatch(match.id)} className="text-left">
+                      <button onClick={() => openMatch(match.id)} disabled={loading.open} className="text-left disabled:opacity-60">
                         <p className="text-sm font-medium text-charcoal">{match.jobTitle || 'Job match'}</p>
-                        <p className="text-[11px] text-muted">{match.companyName || 'Company not specified'} • {match.overallScore}% • {match.createdAt ? new Date(match.createdAt).toLocaleDateString() : ''}</p>
+                        <p className="text-[11px] text-muted">{match.companyName || 'Company not specified'} • {formatScore(match.overallScore)} • {match.createdAt ? new Date(match.createdAt).toLocaleDateString() : ''}</p>
                       </button>
                       <div className="flex items-center gap-2">
                         <label className="text-[11px] text-muted inline-flex items-center gap-1"><input type="checkbox" checked={compareIds.includes(match.id)} onChange={() => toggleCompare(match.id)} /> Compare</label>
@@ -585,7 +826,7 @@ export default function ATSChecker() {
               </div>
               <div className="mt-3 flex gap-2">
                 <button onClick={runCompare} disabled={loading.compare || compareIds.length < 2} className="inline-flex items-center gap-2 px-3 py-2 rounded-[8px] border border-borderc text-sm disabled:opacity-50"><GitCompareArrows size={14} /> Compare selected</button>
-                {compareIds.length > 0 && <button onClick={() => { setCompareIds([]); setCompareResult(null); }} className="px-3 py-2 rounded-[8px] text-sm text-muted hover:bg-surface">Clear</button>}
+                {compareIds.length > 0 && <button onClick={() => { compareSeq.current += 1; setCompareIds([]); setCompareResult(null); }} className="px-3 py-2 rounded-[8px] text-sm text-muted hover:bg-surface">Clear</button>}
               </div>
             </div>
           </div>
@@ -630,6 +871,8 @@ export default function ATSChecker() {
                       <span className={`px-2 py-0.5 rounded-full text-[11px] ${priorityStyle[item.priority] || priorityStyle.medium}`}>{item.priority}</span>
                     </div>
                     {item.issue && <p className="text-[12px] text-muted">{item.issue}</p>}
+                    {item.why && <p className="text-[12px] text-muted mt-1"><span className="font-medium text-charcoal">Why it matters:</span> {item.why}</p>}
+                    {item.evidence && <p className="text-[12px] text-muted mt-1"><span className="font-medium text-charcoal">Evidence:</span> {item.evidence}</p>}
                     <p className="text-[12px] text-muted mt-1"><span className="font-medium text-charcoal">Suggested:</span> {item.action}</p>
                   </div>
                 ))}
@@ -660,7 +903,7 @@ export default function ATSChecker() {
                       <td className="py-2 pr-3 font-medium text-charcoal">{match.id.slice(-6)}</td>
                       <td className="py-2 pr-3">{match.resumeSnapshot?.originalFileName || 'Resume'}</td>
                       <td className="py-2 pr-3">{match.jobTitle || 'Job'}{match.companyName ? ` — ${match.companyName}` : ''}</td>
-                      <td className="py-2 pr-3">{match.overallScore}%</td>
+                      <td className="py-2 pr-3">{formatScore(match.overallScore)}</td>
                       <td className="py-2 pr-3">{(match.requiredSkills || []).filter((i) => i.status === 'Matched').length}/{(match.requiredSkills || []).length}</td>
                       <td className="py-2 pr-3">{(match.requiredSkills || []).filter((i) => i.status === 'Missing').length}/{(match.requiredSkills || []).filter((i) => i.status === 'Partially Matched').length}</td>
                       <td className="py-2 pr-3">{match.createdAt ? new Date(match.createdAt).toLocaleDateString() : ''}</td>

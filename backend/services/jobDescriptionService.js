@@ -43,58 +43,60 @@ const listFrom = (value, { splitCommas = false } = {}) => {
 
 const stripBullet = (line = '') =>
   collapse(line)
-    .replace(/^[\s>*_•●▪◦\-–—]+/, '')
+    .replace(/^[\s>*_•●▪◦‣∙\-–—]+/, '')
     .replace(/^\d+[.)]\s+/, '')
     .replace(/^[A-Z][.)]\s+/, '')
     .replace(/[*_]{1,2}/g, '')
     .trim();
 
-const linesFrom = (text = '') => {
-  const lines = [];
-  for (const raw of cleanText(text).split('\n')) {
-    const cleaned = stripBullet(raw);
-    if (cleaned) lines.push(cleaned);
-  }
-  return lines;
-};
-
 const HEADING_RULES = [
   {
     key: 'responsibilities',
     pattern:
-      /^(?:key\s+)?(?:responsibilities|duties|what\s+you(?:'|’)?ll\s+do|what\s+you\s+will\s+do|the\s+role|role\s+overview|day[-\s]to[-\s]day|about\s+the\s+role)\b/i,
+      /^(?:key\s+)?(?:responsibilities|duties|what\s+you(?:'|’)?ll\s+do|what\s+you\s+will\s+do|what\s+you(?:'|’)?ll\s+be\s+doing|the\s+role|day[-\s]to[-\s]day|you\s+will|key\s+duties)\b/i,
   },
   {
     key: 'preferred',
     pattern:
-      /^(?:preferred(?:\s+qualifications?|\s+skills?)?|nice\s+to\s+have|good\s+to\s+have|great\s+to\s+have|bonus(?:\s+skills?)?|desired(?:\s+skills?)?|plus|advantageous)\b/i,
+      /^(?:preferred(?:\s+(?:qualifications?|skills?|experience|background))?|nice\s+to\s+have|good\s+to\s+have|great\s+to\s+have|great\s+if\s+you\s+have|bonus(?:\s+(?:skills?|points?))?|desired(?:\s+(?:skills?|experience))?|plus|advantageous|a\s+plus)\b/i,
   },
   {
     key: 'education',
-    pattern: /^(?:education(?:al)?|academic|degree|educational\s+requirements?)\b/i,
+    pattern:
+      /^(?:education(?:al)?(?:\s+(?:background|requirements?))?|academic(?:\s+(?:background|qualifications?|requirements?))?|degrees?|educational\s+requirements?)\b/i,
   },
   {
     key: 'experience',
-    pattern: /^(?:relevant\s+)?(?:experience|work\s+experience|professional\s+experience)\b/i,
+    pattern:
+      /^(?:(?:minimum|relevant|work|professional)\s+)?(?:experience(?:\s+requirements?)?|years\s+of\s+experience|background)\b/i,
   },
   {
     key: 'required',
     pattern:
-      /^(?:required(?:\s+qualifications?|\s+skills?)?|requirements?|minimum(?:\s+qualifications?)?|basic\s+qualifications?|must[-\s]have|what\s+you(?:'|’)?ll\s+need|what\s+you\s+will\s+need|what\s+we(?:'|’)?re\s+looking\s+for|who\s+you\s+are|qualifications?)\b/i,
+      /^(?:required(?:\s+(?:qualifications?|skills?|experience))?|requirements?|minimum(?:\s+(?:qualifications?|requirements?))?|basic\s+qualifications?|must[-\s]have|essential(?:\s+skills?)?|what\s+you(?:'|’)?ll\s+need|what\s+you\s+will\s+need|what\s+you(?:'|’)?ll\s+bring|what\s+you\s+bring|what\s+we(?:'|’)?re\s+looking\s+for|who\s+you\s+are|you\s+have|qualifications?|skills?\s+(?:and|&)\s+experience|requirements?\s+(?:and|&)\s+qualifications?)\b/i,
   },
   {
     key: 'skills',
     pattern:
-      /^(?:technical\s+skills?|skills?|technologies|tech\s+stack|core\s+competencies|technical\s+proficiency)\b/i,
+      /^(?:technical\s+skills?|skills?|technologies|tools\s+(?:and|&)\s+technologies|tech\s+stack|core\s+competencies|technical\s+proficiency)\b/i,
+  },
+  {
+    key: 'certifications',
+    pattern: /^(?:certifications?|licen[cs]es?(?:\s+and\s+certifications?)?)\b/i,
   },
   {
     key: 'other',
     pattern: /^(?:other(?:\s+requirements?)?|additional\s+information|soft\s+skills?|interpersonal\s+skills?)\b/i,
   },
+  {
+    key: 'context',
+    pattern:
+      /^(?:about(?:\s+(?:the\s+)?(?:role|job|us|company|team))?|role\s+overview|overview|company|job\s+description|position|summary|the\s+opportunity|why\s+join\s+us|who\s+we\s+are|our\s+team|benefits|perks|compensation|what\s+we\s+offer|equal\s+opportunity)\b/i,
+  },
 ];
 
 const isHeading = (cleaned) => {
-  if (!cleaned || cleaned.length > 100) return null;
+  if (!cleaned) return null;
   for (const rule of HEADING_RULES) {
     const match = cleaned.match(rule.pattern);
     if (!match) continue;
@@ -109,20 +111,165 @@ const isHeading = (cleaned) => {
   return null;
 };
 
+const INLINE_HEADING_LABELS = [
+  'key responsibilities',
+  'what you will be doing',
+  "what you'll be doing",
+  'what you will do',
+  "what you'll do",
+  'key duties',
+  'responsibilities',
+  'duties',
+  'the role',
+  'day to day',
+  'preferred qualifications',
+  'preferred experience',
+  'preferred background',
+  'preferred skills',
+  'great if you have',
+  'nice to have',
+  'good to have',
+  'great to have',
+  'bonus skills',
+  'bonus points',
+  'desired skills',
+  'desired experience',
+  'advantageous',
+  'a plus',
+  'educational requirements',
+  'education',
+  'academic requirements',
+  'academic qualifications',
+  'degree',
+  'required qualifications',
+  'required skills',
+  'required experience',
+  'professional experience',
+  'relevant experience',
+  'work experience',
+  'years of experience',
+  'experience',
+  'minimum qualifications',
+  'minimum requirements',
+  'basic qualifications',
+  'must have',
+  "what you'll need",
+  'what you will need',
+  "what you'll bring",
+  'what you bring',
+  "what we're looking for",
+  'who you are',
+  'qualifications',
+  'skills and experience',
+  'skills & experience',
+  'technical skills',
+  'tools and technologies',
+  'tech stack',
+  'core competencies',
+  'technical proficiency',
+  'technologies',
+  'skills',
+  'certifications',
+  'other requirements',
+  'additional information',
+  'soft skills',
+  'interpersonal skills',
+  'about the role',
+  'about the job',
+  'about us',
+  'role overview',
+  'job description',
+  'the opportunity',
+  'why join us',
+  'what we offer',
+  'equal opportunity',
+  'company',
+  'position',
+  'overview',
+  'benefits',
+  'perks',
+  'compensation',
+]
+  .slice()
+  .sort((a, b) => b.length - a.length);
+
+const INLINE_HEADING_RE = new RegExp(
+  `(^|[\\s.;!?])((?:${INLINE_HEADING_LABELS.map(escapeRegExp).join('|')})\\s*[:\\-–—])`,
+  'gi'
+);
+
+const splitSentences = (line = '') =>
+  collapse(line)
+    .split(/(?<=[.!?])\s+(?=[A-Z0-9"'(])/)
+    .map((part) => part.trim())
+    .filter(Boolean);
+
+const splitLongSegment = (line) => {
+  if (line.length <= 320) return [line];
+  // Split only at real sentence boundaries so abbreviations such as "Node.js"
+  // or "B.Tech" are not broken apart.
+  const parts = line.split(/(?<=[.!?])\s+(?=[A-Z0-9"'(])/).map((part) => part.trim()).filter(Boolean);
+  if (parts.length <= 1) return [line];
+  const merged = [];
+  for (const part of parts) {
+    if (part.length < 15 && merged.length) {
+      merged[merged.length - 1] = `${merged[merged.length - 1]} ${part}`.trim();
+    } else {
+      merged.push(part);
+    }
+  }
+  return merged;
+};
+
+/**
+ * Turns pasted job text into logical lines even when the source has no line
+ * breaks (common when copying from job boards). Inline bullets, numbered
+ * lists, headings and long paragraph sentences become separate segments so
+ * section detection still works on unstructured input.
+ */
+const segmentDescription = (text = '') => {
+  let source = cleanText(text);
+  if (!source) return [];
+
+  // Normalise bullet glyphs and common inline list separators.
+  source = source.replace(/[•●▪◦‣∙]/g, '\n');
+  source = source.replace(/(^|\s)(\d{1,2}[.)])\s+/g, '$1\n$2 ');
+  source = source.replace(/\s[-–—]\s+(?=[A-Z0-9])/g, '\n');
+
+  // Put a heading that appears mid-paragraph on its own logical line.
+  source = source.replace(INLINE_HEADING_RE, (match, prefix, heading) => `${prefix}\n${heading}`);
+
+  const segments = [];
+  for (const raw of source.split('\n')) {
+    const cleared = stripBullet(raw);
+    if (!cleared) continue;
+    for (const part of splitLongSegment(cleared)) {
+      const cleaned = stripBullet(part);
+      if (cleaned) segments.push(cleaned);
+    }
+  }
+  return segments;
+};
+
+/** Kept as the internal name used by metadata inference. */
+const linesFrom = (text = '') => segmentDescription(text);
+
 const PREFERRED_MARKER_PATTERN = new RegExp(
-  `(?:^|\\s)(?:${PREFERRED_MARKERS.map(escapeRegExp).join('|')})(?=\\s|:|$|[-–—])`,
+  `(?:^|\\s)(?:${PREFERRED_MARKERS.map(escapeRegExp).join('|')})(?=\\s|[:;,.!?]|$|[-–—])`,
   'i'
 );
 
 const hasPreferredMarker = (line = '') => PREFERRED_MARKER_PATTERN.test(line);
 
 const hasRequiredMarker = (line = '') =>
-  /\b(required|requirement|must[-\s]?have|minimum|mandatory)\b/i.test(line);
+  /\b(required|requirement|must[-\s]?have|minimum|mandatory|essential)\b/i.test(line);
 
 const isNegated = (line = '') =>
-  /\b(?:not\s+required|not\s+mandatory|isn['’]?t\s+required|doesn['’]?t\s+require|no\s+need|without\s+requiring)\b/i.test(
+  /\b(?:not\s+required|not\s+mandatory|isn['’]?t\s+required|doesn['’]?t\s+require|no\s+need|without\s+requiring|not\s+necessary)\b/i.test(
     line
   );
+
+const CERTIFICATION_RE = /\b(?:certifications?|certified|certificate|licen[cs]e[sd]?|credential[s]?)\b/i;
 
 const YEAR_RE = /\b(\d{1,2}(?:\.\d+)?)\s*(?:\+|plus)?\s*(?:years?|yrs?)\b/gi;
 
@@ -160,8 +307,20 @@ const DEGREE_LEVELS = [
   { key: 'diploma', level: 1, pattern: /\b(?:diploma|associate(?:'s)?)\b/i },
 ];
 
+/** Highest degree level mentioned. Used for resume evidence. */
 const degreeLevelOf = (text = '') =>
   DEGREE_LEVELS.find((entry) => entry.pattern.test(text)) || { key: 'unspecified', level: 0 };
+
+/**
+ * Lowest degree level mentioned in a job requirement. "Bachelor's or Master's"
+ * accepts a bachelor's degree, while "Master's degree" still requires a
+ * master's. Preferred markers do not make a lower degree disappear.
+ */
+const minimumDegreeLevelOf = (text = '') => {
+  const mentioned = DEGREE_LEVELS.filter((entry) => entry.pattern.test(text));
+  if (!mentioned.length) return { key: 'unspecified', level: 0 };
+  return mentioned.reduce((lowest, entry) => (entry.level < lowest.level ? entry : lowest));
+};
 
 const FIELD_GROUPS = [
   {
@@ -189,10 +348,21 @@ const FIELD_GROUPS = [
 
 const fieldGroupOf = (text = '') => FIELD_GROUPS.find((entry) => entry.pattern.test(text)) || null;
 
-const inferMetadata = ({ title, company, content }) => {
+const TITLE_ROLE_RE =
+  /(?:engineer|developer|analyst|intern|manager|designer|scientist|architect|consultant|specialist|associate|lead|administrator)\b/i;
+
+const looksLikeJobTitle = (line = '') =>
+  line.length <= 100 &&
+  TITLE_ROLE_RE.test(line) &&
+  !/[:]/.test(line) &&
+  !/\b(?:skills?|requirements?|responsibilities|qualifications?)\b/i.test(line);
+
+const inferMetadata = ({ title, company, location, employmentType, content }) => {
   const lines = linesFrom(content);
   let inferredTitle = collapse(title);
   let inferredCompany = collapse(company);
+  let inferredLocation = collapse(location);
+  let inferredEmploymentType = collapse(employmentType);
 
   const titleLine = lines.find((line) => /^(?:job\s+title|position|role)\s*[:\-]/i.test(line));
   if (!inferredTitle && titleLine) {
@@ -202,6 +372,16 @@ const inferMetadata = ({ title, company, content }) => {
   const companyLine = lines.find((line) => /^(?:company|organization|employer)\s*[:\-]/i.test(line));
   if (!inferredCompany && companyLine) {
     inferredCompany = collapse(companyLine.replace(/^(?:company|organization|employer)\s*[:\-]\s*/i, ''));
+  }
+
+  const locationLine = lines.find((line) => /^location\s*[:\-]/i.test(line));
+  if (!inferredLocation && locationLine) {
+    inferredLocation = collapse(locationLine.replace(/^location\s*[:\-]\s*/i, ''));
+  }
+
+  const employmentLine = lines.find((line) => /^(?:employment\s+type|job\s+type|type)\s*[:\-]/i.test(line));
+  if (!inferredEmploymentType && employmentLine) {
+    inferredEmploymentType = collapse(employmentLine.replace(/^(?:employment\s+type|job\s+type|type)\s*[:\-]\s*/i, ''));
   }
 
   const firstLine = lines[0] || '';
@@ -223,6 +403,8 @@ const inferMetadata = ({ title, company, content }) => {
   return {
     title: truncate(inferredTitle, JOB_MATCH_LIMITS.maxTitleChars),
     company: truncate(inferredCompany, JOB_MATCH_LIMITS.maxCompanyChars),
+    location: truncate(inferredLocation, JOB_MATCH_LIMITS.maxLocationChars),
+    employmentType: truncate(inferredEmploymentType, JOB_MATCH_LIMITS.maxEmploymentTypeChars),
   };
 };
 
@@ -243,6 +425,9 @@ const addRequirement = (map, requirement) => {
 };
 
 const buildRequirementList = (map) => [...map.values()];
+
+const uniqueEvidence = (map, field = 'evidence') =>
+  [...new Set([...map.values()].map((item) => collapse(item[field])).filter(Boolean))];
 
 const structuredInput = (input = {}) => ({
   title: collapse(input.title),
@@ -390,10 +575,19 @@ export const parseJobDescription = (input = {}) => {
   const uncertainMap = new Map();
 
   const addOther = (requirement) => addRequirement(otherMap, requirement);
+  const addRequirementPreferringRequired = (map, requirement) => {
+    const key = normalizeKey(requirement?.name);
+    if (!key) return;
+    if (map === preferredMap && requiredMap.has(key)) return;
+    if (map === requiredMap) preferredMap.delete(key);
+    addRequirement(map, requirement);
+  };
   const addResponsibility = (text, source = 'description') => {
     const cleaned = truncate(collapse(text), 300);
     const key = normalizeKey(cleaned);
     if (!key || responsibilitiesMap.has(key)) return;
+    // Ignore context-only fragments that are clearly not duties.
+    if (cleaned.split(/\s+/).length < 3) return;
     const skills = detectCatalogSkills(cleaned)
       .filter((skill) => skill.category !== 'soft')
       .map((skill) => skill.name);
@@ -404,7 +598,7 @@ export const parseJobDescription = (input = {}) => {
       source,
     });
   };
-  const addExperience = (text, source = 'description') => {
+  const addExperience = (text, source = 'description', importance = 'required') => {
     const cleaned = truncate(collapse(text), 320);
     const key = normalizeKey(cleaned);
     if (!key || experienceMap.has(key)) return;
@@ -413,19 +607,31 @@ export const parseJobDescription = (input = {}) => {
       id: `experience-${experienceMap.size + 1}`,
       text: cleaned,
       years,
+      importance,
       source,
     });
   };
-  const addEducation = (text, source = 'description') => {
+  const addEducation = (text, source = 'description', importance = 'required') => {
     const cleaned = truncate(collapse(text), 320);
     const key = normalizeKey(cleaned);
     if (!key || educationMap.has(key)) return;
     educationMap.set(key, {
       id: `education-${educationMap.size + 1}`,
       text: cleaned,
-      degreeLevel: degreeLevelOf(cleaned),
+      degreeLevel: minimumDegreeLevelOf(cleaned),
       field: fieldGroupOf(cleaned),
+      importance,
       source,
+    });
+  };
+  const addCertification = (text, importance = 'required', source = 'description') => {
+    addRequirement(certificationMap, {
+      name: text,
+      category: 'certification',
+      importance,
+      evidence: text,
+      source,
+      confidence: 'high',
     });
   };
 
@@ -433,7 +639,7 @@ export const parseJobDescription = (input = {}) => {
   for (const token of structured.requiredSkills) {
     const definition = resolveSkillToken(token);
     if (!definition) continue;
-    addRequirement(requiredMap, {
+    addRequirementPreferringRequired(requiredMap, {
       name: definition.name,
       category: definition.category,
       group: definition.group,
@@ -445,7 +651,7 @@ export const parseJobDescription = (input = {}) => {
   for (const token of structured.preferredSkills) {
     const definition = resolveSkillToken(token);
     if (!definition) continue;
-    addRequirement(preferredMap, {
+    addRequirementPreferringRequired(preferredMap, {
       name: definition.name,
       category: definition.category,
       group: definition.group,
@@ -454,17 +660,18 @@ export const parseJobDescription = (input = {}) => {
       source: 'structured',
     });
   }
-  structured.experienceRequirements.forEach((item) => addExperience(item, 'structured'));
+  structured.experienceRequirements.forEach((item) =>
+    addExperience(item, 'structured', hasPreferredMarker(item) ? 'preferred' : 'required')
+  );
   structured.educationRequirements.forEach((item) => {
-    addEducation(item, 'structured');
-    if (/certif/i.test(item)) {
-      addRequirement(certificationMap, {
-        name: item,
-        category: 'certification',
-        importance: 'required',
-        evidence: item,
-        source: 'structured',
-      });
+    const importance = hasPreferredMarker(item) ? 'preferred' : 'required';
+    if (CERTIFICATION_RE.test(item) && !minimumDegreeLevelOf(item).level) {
+      addCertification(item, importance, 'structured');
+    } else {
+      addEducation(item, 'structured', importance);
+      if (CERTIFICATION_RE.test(item)) {
+        addCertification(item, importance, 'structured');
+      }
     }
   });
   structured.responsibilities.forEach((item) => addResponsibility(item, 'structured'));
@@ -490,30 +697,48 @@ export const parseJobDescription = (input = {}) => {
       });
     }
   });
-  structured.certifications.forEach((item) =>
-    addRequirement(certificationMap, {
-      name: item,
-      category: 'certification',
-      importance: 'required',
-      evidence: item,
-      source: 'structured',
-    })
-  );
+  structured.certifications.forEach((item) => addCertification(item, 'required', 'structured'));
 
   let section = 'required';
   let sawExplicitSection = false;
+  let sawContextSection = false;
+
+  const addSkillRequirement = (skill, target, { importance, evidence, source, confidence }) => {
+    addRequirementPreferringRequired(target, {
+      name: skill.name,
+      category: skill.category,
+      group: skill.group,
+      importance,
+      evidence,
+      source,
+      confidence,
+    });
+  };
 
   const processLine = (line, lineSection) => {
-    const preferred = hasPreferredMarker(line) || lineSection === 'preferred';
+    const sourceSection = lineSection || requiredSectionFallback();
+    if (sourceSection === 'context') {
+      sawContextSection = true;
+      return;
+    }
+
+    const preferred = hasPreferredMarker(line) || sourceSection === 'preferred';
     const requiredMarker = hasRequiredMarker(line);
     const negated = isNegated(line);
-    const sourceSection = lineSection || 'required';
     const technicalSkills = detectCatalogSkills(line).filter((skill) => skill.category !== 'soft');
     const softSkills = detectCatalogSkills(line).filter((skill) => skill.category === 'soft');
+    const isCertificationLine = CERTIFICATION_RE.test(line);
 
-    const technicalImportance = preferred ? 'preferred' : requiredMarker || sourceSection !== 'responsibilities' ? 'required' : 'responsibility';
+    const isRoleContextSection = sourceSection === 'responsibilities';
+    const technicalImportance = preferred
+      ? 'preferred'
+      : isRoleContextSection && !requiredMarker
+        ? 'responsibility'
+        : 'required';
 
-    if (technicalSkills.length) {
+    const shouldExtractSkills = !['education', 'certifications'].includes(sourceSection);
+
+    if (technicalSkills.length && shouldExtractSkills) {
       technicalSkills.forEach((skill) => {
         if (negated) {
           addRequirement(uncertainMap, {
@@ -534,20 +759,20 @@ export const parseJobDescription = (input = {}) => {
               ? null
               : requiredMap;
         if (target) {
-          addRequirement(target, {
-            name: skill.name,
-            category: skill.category,
-            group: skill.group,
+          addSkillRequirement(skill, target, {
             importance: technicalImportance,
             evidence: line,
             source: 'description',
-            confidence: sourceSection === 'required' || sourceSection === 'skills' ? 'high' : 'medium',
+            confidence:
+              sourceSection === 'required' || sourceSection === 'skills' || sourceSection === 'structured'
+                ? 'high'
+                : 'medium',
           });
         }
       });
     }
 
-    if (softSkills.length) {
+    if (softSkills.length && shouldExtractSkills) {
       softSkills.forEach((skill) =>
         addOther({
           name: skill.name,
@@ -559,9 +784,34 @@ export const parseJobDescription = (input = {}) => {
       );
     }
 
-    if (sourceSection === 'responsibilities' && !preferred) {
-      addResponsibility(line);
+    if (isRoleContextSection) {
+      if (!preferred) addResponsibility(line);
       return;
+    }
+
+    if (sourceSection === 'certifications') {
+      addCertification(line, preferred ? 'preferred' : 'required');
+      return;
+    }
+
+    // Unstructured descriptions often bury duties in normal sentences rather
+    // than bullets. Recognise clear action language without discarding the
+    // skills that appear in the same sentence.
+    const isDutySentence =
+      /\b(?:you(?:'|’)?ll|you\s+will)\s+(?:also\s+)?(?:design|build|develop|create|deploy|maintain|manage|analy[sz]e|monitor|collaborate|implement|support|optimi[sz]e|own|lead|write|test|integrate|deliver|work)\b/i.test(
+        line
+      ) ||
+      /^(?:design|build|develop|create|deploy|maintain|manage|analy[sz]e|monitor|collaborate|implement|support|optimi[sz]e|own|lead|write|test|integrate|deliver)\b/i.test(
+        line
+      );
+    if (isDutySentence && !preferred) addResponsibility(line);
+
+    const hasDegreeLanguage =
+      /\b(?:bachelor(?:'s)?|master(?:'s)?|b\.?tech|m\.?tech|degree|ph\.?d|doctorate|diploma|bsc|msc|bca|mca|undergraduate)\b/i.test(
+        line
+      );
+    if (hasDegreeLanguage && sourceSection !== 'education') {
+      addEducation(line, 'description', preferred ? 'preferred' : 'required');
     }
 
     if (sourceSection === 'other' && !technicalSkills.length) {
@@ -575,37 +825,68 @@ export const parseJobDescription = (input = {}) => {
     }
 
     if (sourceSection === 'education') {
-      addEducation(line);
-      if (/certif/i.test(line)) {
-        addRequirement(certificationMap, {
-          name: line,
-          category: 'certification',
-          importance: preferred ? 'preferred' : 'required',
-          evidence: line,
-          source: 'description',
-        });
+      if (isCertificationLine && !minimumDegreeLevelOf(line).level) {
+        addCertification(line, preferred ? 'preferred' : 'required');
+      } else {
+        addEducation(line, 'description', preferred ? 'preferred' : 'required');
+        if (isCertificationLine) addCertification(line, preferred ? 'preferred' : 'required');
       }
+      return;
     }
 
+    if (isCertificationLine && sourceSection !== 'responsibilities') {
+      addCertification(line, preferred ? 'preferred' : 'required');
+    }
+
+    const hasExplicitDuration = /\b(?:\d{1,2}(?:\.\d+)?\s*(?:\+|plus)?\s*(?:years?|yrs?))\b/i.test(line);
+    const hasEntryLanguage = /\b(?:internship|intern|fresher|entry[-\s]level|new\s+graduate|graduate\s+program)\b/i.test(
+      line
+    );
     if (
       sourceSection === 'experience' ||
-      /\b(?:experience|years?|yrs?|internship|fresher|entry[-\s]level|graduate)\b/i.test(line)
+      (hasExplicitDuration && sourceSection !== 'responsibilities') ||
+      (hasEntryLanguage && sourceSection !== 'responsibilities' && !preferred && !technicalSkills.length)
     ) {
-      if (/\b(?:experience|years?|yrs?|internship|fresher|entry[-\s]level|graduate)\b/i.test(line)) {
-        addExperience(line);
-      }
+      addExperience(line, 'description', preferred ? 'preferred' : 'required');
     }
   };
 
-  for (const line of lines) {
+  const requiredSectionFallback = () => (section === 'context' ? 'context' : section);
+
+  let firstSegment = true;
+  const processSegment = (line) => {
+    if (firstSegment) {
+      firstSegment = false;
+      // A leading job title is metadata, not a skill requirement.
+      if (looksLikeJobTitle(line)) return;
+    }
     const heading = isHeading(line);
     if (heading) {
       section = heading.section;
-      sawExplicitSection = true;
-      if (heading.remainder) processLine(heading.remainder, heading.section);
-      continue;
+      if (heading.section !== 'context') sawExplicitSection = true;
+      if (heading.section === 'context') sawContextSection = true;
+      if (heading.remainder) {
+        const pieces = heading.remainder
+          .split(/\s*[;•]\s*/)
+          .flatMap((piece) => splitSentences(piece))
+          .map((piece) => piece.trim())
+          .filter(Boolean);
+        (pieces.length > 1 ? pieces : [heading.remainder]).forEach((piece) => processLine(piece, heading.section));
+      }
+      return;
     }
     processLine(line, section);
+  };
+
+  for (const line of lines) processSegment(line);
+
+  // A skill listed as preferred but also explicitly required is treated as
+  // required once, not as two contradictory requirements.
+  for (const key of [...preferredMap.keys()]) {
+    if (requiredMap.has(key)) preferredMap.delete(key);
+  }
+  for (const key of [...uncertainMap.keys()]) {
+    if (requiredMap.has(key) || preferredMap.has(key)) uncertainMap.delete(key);
   }
 
   // If the description never had a heading, keep the default requirement
@@ -617,12 +898,19 @@ export const parseJobDescription = (input = {}) => {
   }
 
   const allExperienceText = [...experienceMap.values()].map((item) => item.text).join('\n');
-  const allEducationText = [...educationMap.values()].map((item) => item.text).join('\n');
+  const requiredExperienceText = [...experienceMap.values()]
+    .filter((item) => item.importance !== 'preferred')
+    .map((item) => item.text)
+    .join('\n');
+  const requiredEducationText = [...educationMap.values()]
+    .filter((item) => item.importance !== 'preferred')
+    .map((item) => item.text)
+    .join('\n');
   const allText = lines.join('\n');
-  const years = extractYears(allExperienceText || allText);
+  const years = extractYears(requiredExperienceText || allExperienceText);
 
-  const degreeLevel = degreeLevelOf(allEducationText);
-  const field = fieldGroupOf(allEducationText);
+  const degreeLevel = degreeLevelOf(requiredEducationText);
+  const field = fieldGroupOf(requiredEducationText);
   const entryLevel =
     /\b(?:fresher|entry[-\s]level|new\s+graduate|graduate\s+program|0\s*(?:-|–|to)\s*1\s*years?)\b/i.test(allText) ||
     (years.minYears === 0 && years.maxYears !== null && years.maxYears <= 1);
@@ -633,28 +921,63 @@ export const parseJobDescription = (input = {}) => {
   const certificationRequirements = [...certificationMap.values()].slice(0, 10);
   const otherRequirements = [...otherMap.values()].slice(0, 15);
 
+  const extractionWarnings = [];
+  if (!sawExplicitSection) {
+    extractionWarnings.push(
+      'No clear section headings were found. Requirements were inferred from sentence wording, so review the extracted items before relying on the score.'
+    );
+  }
+  if (!requiredMap.size && !preferredMap.size) {
+    extractionWarnings.push(
+      'No recognised skill requirements were extracted. If the job lists specific skills, add them under structured job details.'
+    );
+  } else if (content.length > 600 && requiredMap.size + preferredMap.size < 2) {
+    extractionWarnings.push(
+      'Only a few skills were recognised from a long description. Check the pasted wording or add the missing skills as structured details.'
+    );
+  }
+  if (!responsibilities.length) {
+    extractionWarnings.push('No responsibilities were identified. Add them as structured details if the description lists duties.');
+  }
+  if (!experienceRequirements.length) {
+    extractionWarnings.push(
+      'No experience expectation was identified. Experience will be marked Not Specified rather than assumed.'
+    );
+  }
+  if (!educationRequirements.length && !certificationRequirements.length) {
+    extractionWarnings.push(
+      'No education or certification requirement was identified. Education will be marked Not Specified rather than assumed.'
+    );
+  }
+  if (uncertainMap.size) {
+    extractionWarnings.push(
+      `${uncertainMap.size} requirement(s) are marked Uncertain because the wording is negated or ambiguous.`
+    );
+  }
+
   return {
     engine: 'rule-based',
     version: JOB_MATCH_ENGINE_VERSION,
+    engineVersion: JOB_MATCH_ENGINE_VERSION,
     configVersion: JOB_MATCH_CONFIG_VERSION,
     aiGenerated: false,
     title: metadata.title,
     company: metadata.company,
-    location: structured.location,
-    employmentType: structured.employmentType,
+    location: metadata.location,
+    employmentType: metadata.employmentType,
     metadata: {
       title: metadata.title,
       company: metadata.company,
-      location: structured.location,
-      employmentType: structured.employmentType,
+      location: metadata.location,
+      employmentType: metadata.employmentType,
     },
     rawSections: {
-      required: [...requiredMap.values()].map((item) => item.evidence).filter(Boolean),
-      preferred: [...preferredMap.values()].map((item) => item.evidence).filter(Boolean),
-      education: [...educationMap.values()].map((item) => item.text),
-      experience: [...experienceMap.values()].map((item) => item.text),
-      responsibilities: [...responsibilitiesMap.values()].map((item) => item.text),
-      other: [...otherMap.values()].map((item) => item.evidence).filter(Boolean),
+      required: uniqueEvidence(requiredMap),
+      preferred: uniqueEvidence(preferredMap),
+      education: uniqueEvidence(educationMap, 'text'),
+      experience: uniqueEvidence(experienceMap, 'text'),
+      responsibilities: uniqueEvidence(responsibilitiesMap, 'text'),
+      other: uniqueEvidence(otherMap),
     },
     content,
     contentHash: hashJobInput({ ...structured, description: content }),
@@ -681,7 +1004,7 @@ export const parseJobDescription = (input = {}) => {
         requiresProjects: /\bprojects?\b/i.test(allExperienceText),
       },
       education: {
-        specified: educationRequirements.length > 0,
+        specified: educationRequirements.length > 0 || certificationRequirements.length > 0,
         requirements: educationRequirements,
         degreeLevel,
         field,
@@ -690,13 +1013,16 @@ export const parseJobDescription = (input = {}) => {
       responsibilities,
       otherRequirements,
       uncertain: buildRequirementList(uncertainMap),
+      extractionWarnings,
       extractionNotes: [
         'Skills found under responsibilities are treated as role context, not mandatory requirements.',
         'Requirements without an explicit section heading are marked with medium confidence.',
+        'Categories the job description does not mention are marked Not Specified and are excluded from the weighted score.',
       ],
     },
+    extractionWarnings,
     limitationNote:
-      'This extraction is based only on the wording in the job description. It is a rule-based interpretation, not the employer’s own requirement system.',
+      'This extraction is based only on the wording in the job description. It is a rule-based interpretation, not the employer’s own requirement system. Unspecified categories are marked Not Specified and are not scored.',
   };
 };
 
@@ -706,4 +1032,12 @@ export const jobDescriptionFingerprint = (content = '') =>
 
 export const hashContent = (content = '') => jobDescriptionFingerprint(content);
 
-export { cleanText, normalizeKey, extractYears, degreeLevelOf, fieldGroupOf, escapeRegExp };
+export {
+  cleanText,
+  normalizeKey,
+  extractYears,
+  degreeLevelOf,
+  minimumDegreeLevelOf,
+  fieldGroupOf,
+  escapeRegExp,
+};
