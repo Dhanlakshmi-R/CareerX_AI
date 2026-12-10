@@ -560,7 +560,7 @@ export default function ATSChecker() {
   const previewRequirements = jobPreview?.requirements || {};
 
   return (
-    <div className="min-h-screen bg-[#F4F6F3]">
+    <div className="min-h-screen bg-warm">
       <div className="p-4 sm:p-6 lg:p-8 max-w-[1320px] mx-auto space-y-6">
         <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-3">
           <div>
@@ -574,16 +574,16 @@ export default function ATSChecker() {
           </button>
         </div>
 
-        {error && <div className="bg-red-50 border border-red-200 text-red-700 rounded-[10px] px-4 py-3 text-sm flex items-start gap-2"><AlertCircle size={16} className="mt-0.5" />{error}</div>}
-        {notice && <div className="bg-sage border border-sage text-primary rounded-[10px] px-4 py-3 text-sm">{notice}</div>}
+        {error && <div role="alert" className="bg-red-50 border border-red-200 text-red-700 rounded-[10px] px-4 py-3 text-sm flex items-start gap-2"><AlertCircle size={16} className="mt-0.5" />{error}</div>}
+        {notice && <div role="status" className="bg-sage border border-sage text-primary rounded-[10px] px-4 py-3 text-sm">{notice}</div>}
 
         <div className="grid xl:grid-cols-[1.1fr_0.9fr] gap-6 items-start">
           <div className="space-y-6">
             <div className="bg-white border border-borderc rounded-[14px] p-5 shadow-card space-y-4">
               <div className="grid sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="text-xs font-medium text-muted mb-1 block">Resume to compare</label>
-                  <select value={selectedResumeId} onChange={(e) => {
+                  <label htmlFor="match-resume" className="text-xs font-medium text-muted mb-1 block">Resume to compare</label>
+                  <select id="match-resume" value={selectedResumeId} onChange={(e) => {
                     matchSeq.current += 1;
                     const nextResumeId = e.target.value;
                     setSearchParams((params) => {
@@ -606,29 +606,29 @@ export default function ATSChecker() {
                   {selectedResume && <p className="text-[11px] text-muted mt-1">Analysis: {selectedResume.analysisStatus || 'unknown'} {selectedResume.score !== null && selectedResume.score !== undefined ? `• Resume score ${selectedResume.score}%` : ''}</p>}
                 </div>
                 <div>
-                  <label className="text-xs font-medium text-muted mb-1 block">Saved job description</label>
+                  <label htmlFor="match-job" className="text-xs font-medium text-muted mb-1 block">Saved job description</label>
                   <div className="flex gap-2">
-                    <select value={selectedJobId} onChange={(e) => { matchSeq.current += 1; setCurrentMatch(null); setCompareResult(null); loadJob(e.target.value); }} className="w-full rounded-[8px] bg-surface border border-borderc px-3 py-2.5 text-sm text-charcoal">
+                    <select id="match-job" value={selectedJobId} onChange={(e) => { matchSeq.current += 1; setCurrentMatch(null); setCompareResult(null); loadJob(e.target.value); }} className="w-full rounded-[8px] bg-surface border border-borderc px-3 py-2.5 text-sm text-charcoal">
                       <option value="">New / unsaved job description</option>
                       {jobs.map((job) => (
                         <option key={job.id} value={job.id}>{job.title || 'Untitled role'}{job.company ? ` — ${job.company}` : ''}</option>
                       ))}
                     </select>
-                    {selectedJobId && <button onClick={() => deleteJob(selectedJobId)} className="px-3 rounded-[8px] border border-red-200 text-red-600 hover:bg-red-50" title="Delete saved job"><Trash2 size={15} /></button>}
+                    {selectedJobId && <button onClick={() => deleteJob(selectedJobId)} className="px-3 rounded-[8px] border border-red-200 text-red-600 hover:bg-red-50" title="Delete saved job" aria-label="Delete saved job description"><Trash2 size={15} /></button>}
                   </div>
                 </div>
               </div>
 
               <div className="grid sm:grid-cols-2 gap-3">
-                <input value={jobForm.title} onChange={(e) => updateJobField('title', e.target.value)} placeholder="Job title (optional)" className="rounded-[8px] bg-surface border border-borderc px-3 py-2.5 text-sm" />
-                <input value={jobForm.company} onChange={(e) => updateJobField('company', e.target.value)} placeholder="Company (optional)" className="rounded-[8px] bg-surface border border-borderc px-3 py-2.5 text-sm" />
-                <input value={jobForm.location} onChange={(e) => updateJobField('location', e.target.value)} placeholder="Location (optional)" className="rounded-[8px] bg-surface border border-borderc px-3 py-2.5 text-sm" />
-                <input value={jobForm.employmentType} onChange={(e) => updateJobField('employmentType', e.target.value)} placeholder="Employment type (optional)" className="rounded-[8px] bg-surface border border-borderc px-3 py-2.5 text-sm" />
+                <input aria-label="Job title (optional)" value={jobForm.title} onChange={(e) => updateJobField('title', e.target.value)} placeholder="Job title (optional)" className="rounded-[8px] bg-surface border border-borderc px-3 py-2.5 text-sm" />
+                <input aria-label="Company (optional)" value={jobForm.company} onChange={(e) => updateJobField('company', e.target.value)} placeholder="Company (optional)" className="rounded-[8px] bg-surface border border-borderc px-3 py-2.5 text-sm" />
+                <input aria-label="Location (optional)" value={jobForm.location} onChange={(e) => updateJobField('location', e.target.value)} placeholder="Location (optional)" className="rounded-[8px] bg-surface border border-borderc px-3 py-2.5 text-sm" />
+                <input aria-label="Employment type (optional)" value={jobForm.employmentType} onChange={(e) => updateJobField('employmentType', e.target.value)} placeholder="Employment type (optional)" className="rounded-[8px] bg-surface border border-borderc px-3 py-2.5 text-sm" />
               </div>
 
               <div>
-                <label className="text-xs font-medium text-muted mb-1 block">Job description</label>
-                <textarea value={jobForm.description} onChange={(e) => updateJobField('description', e.target.value)} rows={12} placeholder="Paste the real job description here..." className="w-full rounded-[8px] bg-surface border border-borderc px-3 py-3 text-sm text-charcoal focus:outline-none focus:ring-2 focus:ring-primary/20" />
+                <label htmlFor="match-description" className="text-xs font-medium text-muted mb-1 block">Job description</label>
+                <textarea id="match-description" value={jobForm.description} onChange={(e) => updateJobField('description', e.target.value)} rows={12} placeholder="Paste the real job description here..." className="w-full rounded-[8px] bg-surface border border-borderc px-3 py-3 text-sm text-charcoal focus:outline-none focus:ring-2 focus:ring-primary/20" />
                 <p className="text-[11px] text-muted mt-1">Only requirements present in the supplied JD are evaluated. The system will not invent missing employer requirements.</p>
               </div>
 
@@ -636,28 +636,28 @@ export default function ATSChecker() {
                 <summary className="cursor-pointer text-sm font-medium text-charcoal">Add structured job details (optional)</summary>
                 <div className="grid sm:grid-cols-2 gap-3 mt-3">
                   <div>
-                    <label className="text-[11px] font-medium text-muted mb-1 block">Required skills</label>
-                    <input value={jobForm.requiredSkills} onChange={(e) => updateJobField('requiredSkills', e.target.value)} placeholder="React, Node.js, SQL" className="w-full rounded-[8px] bg-white border border-borderc px-3 py-2 text-sm" />
+                    <label htmlFor="match-required-skills" className="text-[11px] font-medium text-muted mb-1 block">Required skills</label>
+                    <input id="match-required-skills" value={jobForm.requiredSkills} onChange={(e) => updateJobField('requiredSkills', e.target.value)} placeholder="React, Node.js, SQL" className="w-full rounded-[8px] bg-white border border-borderc px-3 py-2 text-sm" />
                   </div>
                   <div>
-                    <label className="text-[11px] font-medium text-muted mb-1 block">Preferred skills</label>
-                    <input value={jobForm.preferredSkills} onChange={(e) => updateJobField('preferredSkills', e.target.value)} placeholder="TypeScript, Docker" className="w-full rounded-[8px] bg-white border border-borderc px-3 py-2 text-sm" />
+                    <label htmlFor="match-preferred-skills" className="text-[11px] font-medium text-muted mb-1 block">Preferred skills</label>
+                    <input id="match-preferred-skills" value={jobForm.preferredSkills} onChange={(e) => updateJobField('preferredSkills', e.target.value)} placeholder="TypeScript, Docker" className="w-full rounded-[8px] bg-white border border-borderc px-3 py-2 text-sm" />
                   </div>
                   <div className="sm:col-span-2">
-                    <label className="text-[11px] font-medium text-muted mb-1 block">Responsibilities (one per line)</label>
-                    <textarea value={jobForm.responsibilities} onChange={(e) => updateJobField('responsibilities', e.target.value)} rows={3} placeholder="Build responsive interfaces&#10;Integrate REST APIs" className="w-full rounded-[8px] bg-white border border-borderc px-3 py-2 text-sm" />
+                    <label htmlFor="match-responsibilities" className="text-[11px] font-medium text-muted mb-1 block">Responsibilities (one per line)</label>
+                    <textarea id="match-responsibilities" value={jobForm.responsibilities} onChange={(e) => updateJobField('responsibilities', e.target.value)} rows={3} placeholder="Build responsive interfaces&#10;Integrate REST APIs" className="w-full rounded-[8px] bg-white border border-borderc px-3 py-2 text-sm" />
                   </div>
                   <div>
-                    <label className="text-[11px] font-medium text-muted mb-1 block">Experience requirement</label>
-                    <input value={jobForm.experience} onChange={(e) => updateJobField('experience', e.target.value)} placeholder="1+ years or internship experience" className="w-full rounded-[8px] bg-white border border-borderc px-3 py-2 text-sm" />
+                    <label htmlFor="match-experience" className="text-[11px] font-medium text-muted mb-1 block">Experience requirement</label>
+                    <input id="match-experience" value={jobForm.experience} onChange={(e) => updateJobField('experience', e.target.value)} placeholder="1+ years or internship experience" className="w-full rounded-[8px] bg-white border border-borderc px-3 py-2 text-sm" />
                   </div>
                   <div>
-                    <label className="text-[11px] font-medium text-muted mb-1 block">Education requirement</label>
-                    <input value={jobForm.education} onChange={(e) => updateJobField('education', e.target.value)} placeholder="Bachelor's in Computer Science" className="w-full rounded-[8px] bg-white border border-borderc px-3 py-2 text-sm" />
+                    <label htmlFor="match-education" className="text-[11px] font-medium text-muted mb-1 block">Education requirement</label>
+                    <input id="match-education" value={jobForm.education} onChange={(e) => updateJobField('education', e.target.value)} placeholder="Bachelor's in Computer Science" className="w-full rounded-[8px] bg-white border border-borderc px-3 py-2 text-sm" />
                   </div>
                   <div className="sm:col-span-2">
-                    <label className="text-[11px] font-medium text-muted mb-1 block">Certifications (optional)</label>
-                    <input value={jobForm.certifications} onChange={(e) => updateJobField('certifications', e.target.value)} placeholder="AWS Cloud Practitioner" className="w-full rounded-[8px] bg-white border border-borderc px-3 py-2 text-sm" />
+                    <label htmlFor="match-certifications" className="text-[11px] font-medium text-muted mb-1 block">Certifications (optional)</label>
+                    <input id="match-certifications" value={jobForm.certifications} onChange={(e) => updateJobField('certifications', e.target.value)} placeholder="AWS Cloud Practitioner" className="w-full rounded-[8px] bg-white border border-borderc px-3 py-2 text-sm" />
                   </div>
                 </div>
               </details>
@@ -818,7 +818,7 @@ export default function ATSChecker() {
                       </button>
                       <div className="flex items-center gap-2">
                         <label className="text-[11px] text-muted inline-flex items-center gap-1"><input type="checkbox" checked={compareIds.includes(match.id)} onChange={() => toggleCompare(match.id)} /> Compare</label>
-                        <button onClick={() => deleteMatch(match.id)} className="text-red-500 hover:text-red-700" title="Delete match"><Trash2 size={14} /></button>
+                        <button onClick={() => deleteMatch(match.id)} className="text-red-500 hover:text-red-700" title="Delete match" aria-label="Delete match report"><Trash2 size={14} /></button>
                       </div>
                     </div>
                   </div>
@@ -885,16 +885,16 @@ export default function ATSChecker() {
           <div className="bg-white border border-borderc rounded-[14px] p-5 shadow-card">
             <h3 className="font-heading text-[15px] font-semibold text-charcoal mb-3">Match comparison</h3>
             <div className="overflow-auto">
-              <table className="w-full text-sm">
+              <table aria-label="Match comparison" className="w-full text-sm">
                 <thead>
                   <tr className="text-left text-muted border-b border-borderc">
-                    <th className="py-2 pr-3">Report</th>
-                    <th className="py-2 pr-3">Resume</th>
-                    <th className="py-2 pr-3">Job</th>
-                    <th className="py-2 pr-3">Score</th>
-                    <th className="py-2 pr-3">Required matched</th>
-                    <th className="py-2 pr-3">Missing/Partial</th>
-                    <th className="py-2 pr-3">Created</th>
+                    <th scope="col" className="py-2 pr-3">Report</th>
+                    <th scope="col" className="py-2 pr-3">Resume</th>
+                    <th scope="col" className="py-2 pr-3">Job</th>
+                    <th scope="col" className="py-2 pr-3">Score</th>
+                    <th scope="col" className="py-2 pr-3">Required matched</th>
+                    <th scope="col" className="py-2 pr-3">Missing/Partial</th>
+                    <th scope="col" className="py-2 pr-3">Created</th>
                   </tr>
                 </thead>
                 <tbody>

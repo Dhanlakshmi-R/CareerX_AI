@@ -5,7 +5,7 @@
  * browser data so those modules keep working. The Resume Analyzer does not
  * depend on this context and uses uploaded PDF/DOCX files instead.
  */
-import { createContext, useContext, useEffect, useState, useReducer } from 'react';
+import { createContext, useContext, useEffect, useReducer } from 'react';
 
 const initialState = {
   personal: {

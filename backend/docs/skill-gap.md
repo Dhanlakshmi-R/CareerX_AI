@@ -30,6 +30,8 @@ Every skill receives one status:
 
 Mentioning a technology never proves expertise. The module stores the supporting evidence, section, and a plain-language reason for every status. Missing only means the selected resume does not show the skill; it is not a claim that the student lacks the skill.
 
+A saved job match stores per-skill statuses for the resume it was created with. The Skill Gap module only reuses those statuses when the selected resume has the same content hash; if the student selects a different resume or a newer resume version, every requirement is re-evaluated against the selected resume and the API returns a warning explaining the change.
+
 Requirements are grouped into **Technical**, **Professional**, and **Role-Specific** categories, and separated into essential, preferred, and professional requirements.
 
 ## Report sections
@@ -121,4 +123,4 @@ Limits live in `backend/config/skillGap.js` (target role, manual skills, respons
 
 ## Tests
 
-`backend/tests/skillGap.test.js` covers a strong candidate, a beginner candidate, manual requirements, different roles with the same resume, different resumes for the same role, determinism and reuse, unreadable/incomplete resumes, progress persistence across reads and re-analysis, invalid updates, deletion cleanup, user isolation, and confirms the resume, job matcher, and dashboard routes still work.
+`backend/tests/skillGap.test.js` covers a strong candidate, a beginner candidate, manual requirements, different roles with the same resume, different resumes for the same role, a saved match paired with a different resume (no evidence carry-over), determinism and reuse, unreadable/incomplete resumes, progress persistence across reads, re-analysis and a fresh login session, invalid updates, deletion cleanup, user isolation, and confirms the resume, job matcher, and dashboard routes still work.

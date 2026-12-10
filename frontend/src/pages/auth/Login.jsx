@@ -7,11 +7,11 @@ export default function Login() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [remember, setRemember] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const { login } = useAuth();
   const navigate = useNavigate();
+  const supportEmail = import.meta.env.VITE_CONTACT_EMAIL || 'dhanlaxmi291@gmail.com';
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -45,11 +45,13 @@ export default function Login() {
             Continue building ATS-ready resumes and preparing for company-specific interviews.
           </p>
           <div className="bg-white border border-borderc rounded-[14px] p-4 shadow-card">
-            <div className="text-xs text-muted mb-2">Resume Compatibility</div>
-            <div className="text-2xl font-heading font-bold text-charcoal mb-2">86%</div>
-            <div className="h-2 bg-borderc rounded-full overflow-hidden">
-              <div className="h-full bg-primary rounded-full" style={{ width: '86%' }} />
-            </div>
+            <div className="text-xs text-muted mb-2">Built into every account</div>
+            <ul className="space-y-1.5 text-[13px] text-charcoal">
+              <li>• Evidence-backed resume analysis</li>
+              <li>• Resume-to-job requirement matching</li>
+              <li>• Skill gaps with a learning roadmap</li>
+              <li>• Company preparation and mock interviews</li>
+            </ul>
           </div>
         </div>
       </div>
@@ -64,19 +66,21 @@ export default function Login() {
           <p className="text-muted text-[15px] mb-6">Sign in to continue your preparation.</p>
 
           {error && (
-            <div className="bg-error/10 border border-error rounded-lg p-3 text-error text-sm mb-4">
+            <div role="alert" className="bg-error/10 border border-error rounded-lg p-3 text-error text-sm mb-4">
               {error}
             </div>
           )}
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label className="block text-sm font-medium text-charcoal mb-1.5">Email</label>
+              <label htmlFor="login-email" className="block text-sm font-medium text-charcoal mb-1.5">Email</label>
               <div className="relative">
                 <Mail className="absolute left-3 top-3 h-5 w-5 text-muted" />
                 <input
+                  id="login-email"
                   type="email"
                   required
+                  autoComplete="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   className="w-full pl-10 pr-4 py-3 rounded-[8px] bg-white border border-borderc focus:outline-none focus:ring-2 focus:ring-primary text-charcoal placeholder-muted"
@@ -85,12 +89,14 @@ export default function Login() {
               </div>
             </div>
             <div>
-              <label className="block text-sm font-medium text-charcoal mb-1.5">Password</label>
+              <label htmlFor="login-password" className="block text-sm font-medium text-charcoal mb-1.5">Password</label>
               <div className="relative">
                 <Lock className="absolute left-3 top-3 h-5 w-5 text-muted" />
                 <input
+                  id="login-password"
                   type={showPassword ? 'text' : 'password'}
                   required
+                  autoComplete="current-password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   className="w-full pl-10 pr-10 py-3 rounded-[8px] bg-white border border-borderc focus:outline-none focus:ring-2 focus:ring-primary text-charcoal placeholder-muted"
@@ -100,24 +106,21 @@ export default function Login() {
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
                   className="absolute right-3 top-3 text-muted hover:text-charcoal"
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  aria-pressed={showPassword}
                 >
                   {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                 </button>
               </div>
             </div>
 
-            <div className="flex items-center justify-between text-sm">
-              <label className="flex items-center gap-2 text-muted">
-                <input
-                  type="checkbox"
-                  checked={remember}
-                  onChange={(e) => setRemember(e.target.checked)}
-                  className="rounded border-borderc"
-                />
-                Remember me
-              </label>
-              <button type="button" className="text-primary hover:underline">Forgot password?</button>
-            </div>
+            <p className="text-xs text-muted">
+              Trouble signing in?{' '}
+              <a href={`mailto:${supportEmail}`} className="text-primary hover:underline">
+                Contact support
+              </a>
+              .
+            </p>
 
             <button
               type="submit"
@@ -129,7 +132,7 @@ export default function Login() {
           </form>
 
           <p className="text-center text-sm text-muted mt-6">
-            Don't have an account?{' '}
+            Don&#x27;t have an account?{' '}
             <Link to="/signup" className="text-primary hover:underline font-medium">
               Sign up
             </Link>

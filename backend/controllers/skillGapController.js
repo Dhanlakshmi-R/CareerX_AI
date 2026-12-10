@@ -193,6 +193,20 @@ export const analyzeSkillGap = async (req, res, next) => {
     });
 
     const warnings = [];
+    if (jobMatch) {
+      const matchResumeId = String(jobMatch.resume || '');
+      const selectedResumeId = String(resume._id || '');
+      const matchHash = String(jobMatch.resumeContentHash || '');
+      const resumeHash = String(resume.contentHash || '');
+      const differentResume =
+        (matchResumeId && selectedResumeId && matchResumeId !== selectedResumeId) ||
+        (matchHash && resumeHash && matchHash !== resumeHash);
+      if (differentResume) {
+        warnings.push(
+          'The selected resume is different from the resume used in the saved job match. Requirements come from the saved job description, but every skill was evaluated against the selected resume.'
+        );
+      }
+    }
     const resumeText = String(resume.extractedText || '').trim();
     const resumeSkills = Array.isArray(resume.detectedSkills) ? resume.detectedSkills : [];
     if (!resumeText && !resumeSkills.length) {

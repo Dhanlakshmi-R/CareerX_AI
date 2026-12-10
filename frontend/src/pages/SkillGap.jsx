@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   AlertCircle,
@@ -126,7 +126,7 @@ function ResourceLinks({ resources = [] }) {
             key={`${resource.name}-${index}`}
             href={resource.url}
             target="_blank"
-            rel="noreferrer"
+            rel="noopener noreferrer"
             className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-sage text-primary text-[11px] font-medium hover:bg-borderc transition-colors"
           >
             {resource.name} · {resource.provider}
@@ -209,6 +209,11 @@ export default function SkillGap() {
 
   const [analysis, setAnalysis] = useState(null);
   const [notesDraft, setNotesDraft] = useState({});
+  // Monotonic token so a slower analysis/history request cannot overwrite a
+  // newer selection, and a ref so an in-flight progress save cannot merge a
+  // different analysis's roadmap into the one currently on screen.
+  const analysisSeq = useRef(0);
+  const activeAnalysisRef = useRef('');
 
   const selectedResume = useMemo(
     () => resumes.find((item) => item.id === resumeId) || null,
@@ -228,6 +233,7 @@ export default function SkillGap() {
 
   const applyAnalysis = (next) => {
     setAnalysis(next || null);
+    activeAnalysisRef.current = next?.id || '';
     if (!next) return;
     if (next.resumeId) setResumeId(next.resumeId);
     if (next.jobMatchId) {
@@ -340,6 +346,10 @@ export default function SkillGap() {
     setNotesDraft(next);
   }, [analysis?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  useEffect(() => {
+    activeAnalysisRef.current = analysis?.id || '';
+  }, [analysis?.id]);
+
   const updateManual = (field, value) => setManual((state) => ({ ...state, [field]: value }));
 
   const analyze = async () => {
@@ -361,6 +371,7 @@ export default function SkillGap() {
       }
     }
 
+    const token = ++analysisSeq.current;
     setAnalyzing(true);
     try {
       const payload = { resumeId };
@@ -372,6 +383,7 @@ export default function SkillGap() {
       }
 
       const res = await api.post('/skill-gap/analyze', payload);
+      if (token !== analysisSeq.current) return;
       applyAnalysis(res.data.analysis);
       setWarnings(res.data.warnings || []);
       setNotice(
@@ -388,36 +400,44 @@ export default function SkillGap() {
       });
       loadHistory();
     } catch (err) {
-      setError(err.message || 'Unable to run the skill gap analysis.');
+      if (token === analysisSeq.current) {
+        setError(err.message || 'Unable to run the skill gap analysis.');
+      }
     } finally {
-      setAnalyzing(false);
+      if (token === analysisSeq.current) setAnalyzing(false);
     }
   };
 
   const openHistoryItem = async (id) => {
+    const token = ++analysisSeq.current;
     setError('');
     setNotice('');
     setWarnings([]);
     setLoadingAnalysis(true);
     try {
       const res = await api.get(`/skill-gap/${id}`);
+      if (token !== analysisSeq.current) return;
       applyAnalysis(res.data.analysis);
       syncParams({ analysisId: id });
     } catch (err) {
-      setError(err.message || 'Unable to load that analysis.');
+      if (token === analysisSeq.current) {
+        setError(err.message || 'Unable to load that analysis.');
+      }
     } finally {
-      setLoadingAnalysis(false);
+      if (token === analysisSeq.current) setLoadingAnalysis(false);
     }
   };
 
   const deleteHistoryItem = async (id) => {
     if (!window.confirm('Delete this skill gap analysis and all of its saved progress?')) return;
+    analysisSeq.current += 1;
     setDeletingId(id);
     setError('');
     try {
       await api.delete(`/skill-gap/${id}`);
       setHistory((prev) => prev.filter((item) => item.id !== id));
       if (analysis?.id === id) {
+        activeAnalysisRef.current = '';
         setAnalysis(null);
         syncParams({ analysisId: '' });
         setNotice('Analysis deleted.');
@@ -431,13 +451,16 @@ export default function SkillGap() {
 
   const updateProgress = async (itemId, patch) => {
     if (!analysis?.id || savingItem) return;
+    const analysisId = analysis.id;
     setSavingItem(itemId);
     setError('');
     try {
-      const res = await api.put(`/skill-gap/${analysis.id}/progress`, {
+      const res = await api.put(`/skill-gap/${analysisId}/progress`, {
         roadmapItemId: itemId,
         ...patch,
       });
+      // Drop the response if the user switched analyses while it was in flight.
+      if (activeAnalysisRef.current !== analysisId) return;
       setAnalysis((prev) =>
         prev
           ? {
@@ -450,7 +473,9 @@ export default function SkillGap() {
       if (patch.notes !== undefined) setNotice('Note saved.');
       loadHistory();
     } catch (err) {
-      setError(err.message || 'Unable to save progress for that task.');
+      if (activeAnalysisRef.current === analysisId) {
+        setError(err.message || 'Unable to save progress for that task.');
+      }
     } finally {
       setSavingItem('');
     }
@@ -471,11 +496,6 @@ export default function SkillGap() {
   const metrics = analysis?.metrics;
   const roadmap = analysis?.learningRoadmap;
   const roadmapItems = allItems(analysis);
-  const statusTotal =
-    (metrics?.strongCount || 0) +
-    (metrics?.developingCount || 0) +
-    (metrics?.missingCount || 0) +
-    (metrics?.uncertainCount || 0);
 
   const renderSourceForm = () => {
     if (source === 'match') {
@@ -491,7 +511,10 @@ export default function SkillGap() {
                 <select
                   id="gap-match"
                   value={matchId}
-                  onChange={(event) => setMatchId(event.target.value)}
+                  onChange={(event) => {
+                    analysisSeq.current += 1;
+                    setMatchId(event.target.value);
+                  }}
                   className="bg-transparent outline-none text-sm text-charcoal w-full"
                 >
                   <option value="">Select a saved match</option>
@@ -535,7 +558,10 @@ export default function SkillGap() {
               <select
                 id="gap-role"
                 value={roleId}
-                onChange={(event) => setRoleId(event.target.value)}
+                onChange={(event) => {
+                  analysisSeq.current += 1;
+                  setRoleId(event.target.value);
+                }}
                 className="bg-transparent outline-none text-sm text-charcoal w-full"
               >
                 <option value="">Select a target role</option>
@@ -672,13 +698,13 @@ export default function SkillGap() {
         </div>
 
         {error ? (
-          <div className="bg-red-50 border border-red-200 text-red-700 rounded-[10px] px-4 py-3 text-sm flex gap-2">
+          <div role="alert" className="bg-red-50 border border-red-200 text-red-700 rounded-[10px] px-4 py-3 text-sm flex gap-2">
             <AlertCircle size={16} className="mt-0.5 flex-shrink-0" />
             <span>{error}</span>
           </div>
         ) : null}
         {notice ? (
-          <div className="bg-sage border border-borderc text-charcoal rounded-[10px] px-4 py-3 text-sm flex gap-2">
+          <div role="status" className="bg-sage border border-borderc text-charcoal rounded-[10px] px-4 py-3 text-sm flex gap-2">
             <CheckCircle2 size={16} className="mt-0.5 text-primary flex-shrink-0" />
             <span>{notice}</span>
           </div>
@@ -686,6 +712,7 @@ export default function SkillGap() {
         {warnings.map((warning) => (
           <div
             key={warning}
+            role="status"
             className="bg-warning/10 border border-warning/20 text-charcoal rounded-[10px] px-4 py-3 text-sm flex gap-2"
           >
             <AlertTriangle size={16} className="mt-0.5 text-warning flex-shrink-0" />
@@ -730,7 +757,10 @@ export default function SkillGap() {
                     <select
                       id="gap-resume"
                       value={resumeId}
-                      onChange={(event) => setResumeId(event.target.value)}
+                      onChange={(event) => {
+                        analysisSeq.current += 1;
+                        setResumeId(event.target.value);
+                      }}
                       className="bg-transparent outline-none text-sm text-charcoal w-full"
                     >
                       {resumes.map((item) => (
@@ -763,7 +793,10 @@ export default function SkillGap() {
                       <button
                         key={entry.id}
                         type="button"
-                        onClick={() => setSource(entry.id)}
+                        onClick={() => {
+                          analysisSeq.current += 1;
+                          setSource(entry.id);
+                        }}
                         className={`flex-1 sm:flex-none px-3 py-1.5 rounded-[6px] text-[12px] font-medium transition-colors ${
                           source === entry.id
                             ? 'bg-white text-primary shadow-sm'
@@ -837,6 +870,7 @@ export default function SkillGap() {
                         <span className="text-[12px] text-muted">·</span>
                         <span className="text-[12px] text-muted">
                           {analysis.resumeSnapshot?.originalFileName || 'Resume'}
+                          {analysis.resumeVersion ? ` · version ${analysis.resumeVersion}` : ''}
                         </span>
                       </div>
                       <h2 className="font-heading text-[21px] font-bold text-charcoal">
@@ -858,6 +892,8 @@ export default function SkillGap() {
                       <button
                         type="button"
                         onClick={() => {
+                          analysisSeq.current += 1;
+                          activeAnalysisRef.current = '';
                           setAnalysis(null);
                           setWarnings([]);
                           setNotice('');
@@ -1116,6 +1152,7 @@ export default function SkillGap() {
                                 <StatusPill status={item.status} />
                               </div>
                             </div>
+                            <p className="text-[11.5px] text-charcoal mt-1">{item.whyItMatters}</p>
                             <p className="text-[11.5px] text-muted mt-1">{item.missingEvidence || item.reason}</p>
                             <p className="text-[11.5px] text-charcoal mt-1.5">{item.developmentSuggestion}</p>
                             <ResourceLinks resources={item.resources} />
@@ -1147,6 +1184,7 @@ export default function SkillGap() {
                                 </div>
                               </div>
                               <p className="text-[11.5px] text-muted mt-1">{item.reason}</p>
+                              <p className="text-[11.5px] text-charcoal mt-1">{item.whyItMatters}</p>
                               {item.evidence ? (
                                 <p className="text-[11px] text-muted mt-1.5 bg-surface rounded-[6px] px-2 py-1.5">
                                   “{item.evidence}”
@@ -1367,7 +1405,7 @@ export default function SkillGap() {
               icon={History}
               action={
                 <span className="text-[11px] text-muted">
-                  {history.length} saved · status distribution {statusTotal ? `${statusTotal} classified skills` : 'not available'}
+                  {history.length} saved · progress preserved
                 </span>
               }
             >

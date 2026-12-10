@@ -95,19 +95,21 @@ export default function Signup() {
           <p className="text-muted text-[15px] mb-6">Get started with CareerX AI.</p>
 
           {error && (
-            <div className="bg-error/10 border border-error rounded-lg p-3 text-error text-sm mb-4">
+            <div role="alert" className="bg-error/10 border border-error rounded-lg p-3 text-error text-sm mb-4">
               {error}
             </div>
           )}
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label className="block text-sm font-medium text-charcoal mb-1.5">Full name</label>
+              <label htmlFor="signup-name" className="block text-sm font-medium text-charcoal mb-1.5">Full name</label>
               <div className="relative">
                 <User className="absolute left-3 top-3 h-5 w-5 text-muted" />
                 <input
+                  id="signup-name"
                   type="text"
                   required
+                  autoComplete="name"
                   value={form.name}
                   onChange={(e) => update('name', e.target.value)}
                   className={inputClass}
@@ -116,12 +118,14 @@ export default function Signup() {
               </div>
             </div>
             <div>
-              <label className="block text-sm font-medium text-charcoal mb-1.5">Email</label>
+              <label htmlFor="signup-email" className="block text-sm font-medium text-charcoal mb-1.5">Email</label>
               <div className="relative">
                 <Mail className="absolute left-3 top-3 h-5 w-5 text-muted" />
                 <input
+                  id="signup-email"
                   type="email"
                   required
+                  autoComplete="email"
                   value={form.email}
                   onChange={(e) => update('email', e.target.value)}
                   className={inputClass}
@@ -130,12 +134,14 @@ export default function Signup() {
               </div>
             </div>
             <div>
-              <label className="block text-sm font-medium text-charcoal mb-1.5">Password</label>
+              <label htmlFor="signup-password" className="block text-sm font-medium text-charcoal mb-1.5">Password</label>
               <div className="relative">
                 <Lock className="absolute left-3 top-3 h-5 w-5 text-muted" />
                 <input
+                  id="signup-password"
                   type={showPassword ? 'text' : 'password'}
                   required
+                  autoComplete="new-password"
                   value={form.password}
                   onChange={(e) => update('password', e.target.value)}
                   className="w-full pl-10 pr-10 py-3 rounded-[8px] bg-white border border-borderc focus:outline-none focus:ring-2 focus:ring-primary text-charcoal placeholder-muted"
@@ -145,13 +151,15 @@ export default function Signup() {
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
                   className="absolute right-3 top-3 text-muted hover:text-charcoal"
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  aria-pressed={showPassword}
                 >
                   {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                 </button>
               </div>
               {form.password && (
                 <div className="mt-2">
-                  <div className="flex gap-1 mb-1">
+                  <div className="flex gap-1 mb-1" aria-hidden="true">
                     {[0, 1, 2, 3, 4].map((i) => (
                       <div
                         key={i}
@@ -160,19 +168,21 @@ export default function Signup() {
                       />
                     ))}
                   </div>
-                  <span className="text-xs" style={{ color: strengthColor }}>
+                  <span className="text-xs" style={{ color: strengthColor }} aria-live="polite">
                     {strengthLabel}
                   </span>
                 </div>
               )}
             </div>
             <div>
-              <label className="block text-sm font-medium text-charcoal mb-1.5">Confirm password</label>
+              <label htmlFor="signup-confirm-password" className="block text-sm font-medium text-charcoal mb-1.5">Confirm password</label>
               <div className="relative">
                 <Lock className="absolute left-3 top-3 h-5 w-5 text-muted" />
                 <input
+                  id="signup-confirm-password"
                   type={showConfirm ? 'text' : 'password'}
                   required
+                  autoComplete="new-password"
                   value={form.confirmPassword}
                   onChange={(e) => update('confirmPassword', e.target.value)}
                   className="w-full pl-10 pr-10 py-3 rounded-[8px] bg-white border border-borderc focus:outline-none focus:ring-2 focus:ring-primary text-charcoal placeholder-muted"
@@ -182,21 +192,24 @@ export default function Signup() {
                   type="button"
                   onClick={() => setShowConfirm(!showConfirm)}
                   className="absolute right-3 top-3 text-muted hover:text-charcoal"
+                  aria-label={showConfirm ? 'Hide password confirmation' : 'Show password confirmation'}
+                  aria-pressed={showConfirm}
                 >
                   {showConfirm ? <EyeOff size={18} /> : <Eye size={18} />}
                 </button>
               </div>
               {form.confirmPassword && form.password === form.confirmPassword && (
-                <div className="flex items-center gap-1 mt-1 text-success text-xs">
+                <div className="flex items-center gap-1 mt-1 text-success text-xs" role="status">
                   <CheckCircle2 size={12} /> Passwords match
                 </div>
               )}
             </div>
             <div>
-              <label className="block text-sm font-medium text-charcoal mb-1.5">College</label>
+              <label htmlFor="signup-college" className="block text-sm font-medium text-charcoal mb-1.5">College</label>
               <div className="relative">
                 <GraduationCap className="absolute left-3 top-3 h-5 w-5 text-muted" />
                 <input
+                  id="signup-college"
                   type="text"
                   value={form.college}
                   onChange={(e) => update('college', e.target.value)}
@@ -207,8 +220,9 @@ export default function Signup() {
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-sm font-medium text-charcoal mb-1.5">Degree</label>
+                <label htmlFor="signup-degree" className="block text-sm font-medium text-charcoal mb-1.5">Degree</label>
                 <input
+                  id="signup-degree"
                   type="text"
                   value={form.degree}
                   onChange={(e) => update('degree', e.target.value)}
@@ -217,11 +231,13 @@ export default function Signup() {
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-charcoal mb-1.5">Graduation year</label>
+                <label htmlFor="signup-graduation-year" className="block text-sm font-medium text-charcoal mb-1.5">Graduation year</label>
                 <input
+                  id="signup-graduation-year"
                   type="text"
+                  inputMode="numeric"
                   value={form.graduationYear}
-                  onChange={(e) => update('graduationYear', e.target.value)}
+                  onChange={(e) => update('graduationYear', e.target.value.replace(/\D/g, '').slice(0, 4))}
                   className="w-full px-3 py-3 rounded-[8px] bg-white border border-borderc focus:outline-none focus:ring-2 focus:ring-primary text-charcoal placeholder-muted"
                   placeholder="2026"
                 />

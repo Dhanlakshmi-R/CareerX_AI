@@ -18,6 +18,8 @@ process.env.CLIENT_ORIGIN = 'http://localhost:5173';
 const { app } = await import('../server.js');
 const { default: User } = await import('../models/User.js');
 const { default: Resume } = await import('../models/Resume.js');
+const { default: JobMatch } = await import('../models/JobMatch.js');
+const { default: SkillGapAnalysis } = await import('../models/SkillGapAnalysis.js');
 
 const stamp = Date.now();
 const studentA = request.agent(app);
@@ -541,11 +543,34 @@ describe('DOCX, ownership, and deletion', () => {
     assert.equal(compareRes.status, 404);
   });
 
-  it('deletes the resume record and stored file reference', async () => {
+  it('deletes the resume record, stored file and reports derived from it', async () => {
+    const owner = await User.findOne({ email: credentialsA.email });
+    assert.ok(owner);
+
+    // Reports are tied to the resume version that produced them.
+    const jobDescriptionId = new mongoose.Types.ObjectId();
+    await JobMatch.create({
+      user: owner._id,
+      resume: uploadedDocxId,
+      jobDescription: jobDescriptionId,
+      jobTitle: 'Deleted with resume',
+    });
+    await SkillGapAnalysis.create({
+      user: owner._id,
+      resume: uploadedDocxId,
+      targetRole: 'Backend Engineer',
+    });
+
     const del = await studentA.delete(`/api/resume/${uploadedDocxId}`);
     assert.equal(del.status, 200);
     const get = await studentA.get(`/api/resume/${uploadedDocxId}`);
     assert.equal(get.status, 404);
+
+    assert.equal(await JobMatch.countDocuments({ resume: uploadedDocxId }), 0);
+    assert.equal(await SkillGapAnalysis.countDocuments({ resume: uploadedDocxId }), 0);
+
+    // Unrelated records are untouched.
+    assert.ok(await Resume.countDocuments({ _id: uploadedId }));
   });
 });
 

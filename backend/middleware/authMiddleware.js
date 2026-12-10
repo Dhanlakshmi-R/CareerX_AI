@@ -10,11 +10,19 @@ export const protect = async (req, res, next) => {
   }
 
   try {
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    const user = await User.findById(decoded.id).select('-password');
+    const decoded = jwt.verify(token, process.env.JWT_SECRET, {
+      algorithms: ['HS256'],
+    });
+    const user = await User.findById(decoded.id).select('+tokenVersion -password');
 
     if (!user) {
       return res.status(401).json({ message: 'Authentication required' });
+    }
+
+    // A token issued before the last logout (or before a forced invalidation)
+    // no longer matches the stored version and must not be accepted.
+    if ((decoded.v || 0) !== (user.tokenVersion || 0)) {
+      return res.status(401).json({ message: 'Your session has ended. Please log in again.' });
     }
 
     if (user.status && user.status !== 'active') {

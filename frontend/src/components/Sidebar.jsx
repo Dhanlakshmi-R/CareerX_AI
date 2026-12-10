@@ -11,7 +11,6 @@ import {
   Menu,
   X,
   User,
-  Settings,
   HelpCircle,
   LogOut,
   ChevronUp,
@@ -44,8 +43,15 @@ export default function Sidebar({
     const handler = (e) => {
       if (profileRef.current && !profileRef.current.contains(e.target)) setProfileOpen(false);
     };
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') setProfileOpen(false);
+    };
     document.addEventListener('mousedown', handler);
-    return () => document.removeEventListener('mousedown', handler);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handler);
+      document.removeEventListener('keydown', onKeyDown);
+    };
   }, []);
 
   const handleLogout = async () => {
@@ -65,9 +71,14 @@ export default function Sidebar({
       )}
 
       <aside
+        id="app-sidebar"
         className={`fixed top-0 left-0 h-screen bg-white border-r border-borderc z-40 flex flex-col transition-all duration-200 w-[260px] ${
           collapsed ? 'lg:w-[72px]' : 'lg:w-[260px]'
-        } ${mobileOpen ? 'translate-x-0' : '-translate-x-full'} lg:translate-x-0`}
+        } ${
+          mobileOpen
+            ? 'translate-x-0 visible'
+            : '-translate-x-full invisible lg:visible lg:translate-x-0'
+        }`}
       >
         {/* Top: hamburger + logo */}
         <div
@@ -106,7 +117,7 @@ export default function Sidebar({
         </div>
 
         {/* Nav */}
-        <nav className="flex-1 overflow-y-auto px-3 py-4">
+        <nav aria-label="Primary" className="flex-1 overflow-y-auto px-3 py-4">
           <div className="space-y-1">
             {navigation.map(({ name, href, icon: Icon }) => (
               <NavLink
@@ -138,7 +149,10 @@ export default function Sidebar({
             className={`w-full flex items-center gap-3 p-2 rounded-lg hover:bg-surface transition-colors ${
               collapsed ? 'lg:justify-center' : ''
             }`}
-            aria-label="Open profile menu"
+            aria-label={profileOpen ? 'Close profile menu' : 'Open profile menu'}
+            aria-haspopup="menu"
+            aria-expanded={profileOpen}
+            aria-controls="sidebar-account-menu"
           >
             <span className="w-9 h-9 rounded-full bg-primary flex items-center justify-center text-white text-sm font-medium flex-shrink-0">
               {name.charAt(0).toUpperCase()}
@@ -156,7 +170,11 @@ export default function Sidebar({
           </button>
 
           {profileOpen && (
-            <div className="absolute bottom-[calc(100%+6px)] left-3 w-56 bg-white border border-borderc rounded-[12px] shadow-panel py-1 z-50">
+            <div
+              id="sidebar-account-menu"
+              role="menu"
+              className="absolute bottom-[calc(100%+6px)] left-3 w-56 bg-white border border-borderc rounded-[12px] shadow-panel py-1 z-50"
+            >
               <div className="px-4 py-3 border-b border-borderc">
                 <p className="text-sm font-medium text-charcoal truncate">{name}</p>
                 <p className="text-xs text-muted truncate">{email}</p>
@@ -164,6 +182,7 @@ export default function Sidebar({
               <p className="px-4 pt-2 pb-1 text-[10px] uppercase tracking-wide text-muted font-semibold">Account</p>
               <Link
                 to="/profile"
+                role="menuitem"
                 onClick={() => {
                   setProfileOpen(false);
                   onCloseMobile();
@@ -173,17 +192,8 @@ export default function Sidebar({
                 <User size={16} /> My Profile
               </Link>
               <Link
-                to="/profile"
-                onClick={() => {
-                  setProfileOpen(false);
-                  onCloseMobile();
-                }}
-                className="flex items-center gap-2 px-4 py-2.5 text-sm text-charcoal hover:bg-surface transition-colors"
-              >
-                <Settings size={16} /> Settings
-              </Link>
-              <Link
                 to="/help"
+                role="menuitem"
                 onClick={() => {
                   setProfileOpen(false);
                   onCloseMobile();
@@ -193,6 +203,8 @@ export default function Sidebar({
                 <HelpCircle size={16} /> Help &amp; Support
               </Link>
               <button
+                type="button"
+                role="menuitem"
                 onClick={handleLogout}
                 className="w-full flex items-center gap-2 px-4 py-2.5 text-sm text-error hover:bg-surface transition-colors"
               >

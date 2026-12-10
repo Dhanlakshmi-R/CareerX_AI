@@ -34,6 +34,13 @@ const userSchema = new mongoose.Schema(
       enum: ['active', 'suspended', 'deactivated'],
       default: 'active',
     },
+    // Incremented on logout so previously issued JWTs stop working even if
+    // the cookie was copied before it was cleared.
+    tokenVersion: {
+      type: Number,
+      default: 0,
+      select: false,
+    },
   },
   {
     timestamps: true,

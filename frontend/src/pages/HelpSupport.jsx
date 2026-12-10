@@ -4,7 +4,7 @@ const supportEmail = import.meta.env.VITE_CONTACT_EMAIL || 'dhanlaxmi291@gmail.c
 
 export default function HelpSupport() {
   return (
-    <div className="min-h-screen bg-[#F4F6F3]">
+    <div className="min-h-screen bg-warm">
       <div className="p-4 sm:p-6 lg:p-8 max-w-[820px] mx-auto">
         <h1 className="font-heading text-[24px] font-bold text-charcoal mb-1">Help &amp; Support</h1>
         <p className="text-sm text-muted mb-6">Need help with your account or preparation?</p>

@@ -69,7 +69,7 @@ export const updateProfile = async (req, res, next) => {
       { user: req.user._id },
       { $set: payload },
       {
-        new: true,
+        returnDocument: 'after',
         runValidators: true,
         context: 'query',
       }

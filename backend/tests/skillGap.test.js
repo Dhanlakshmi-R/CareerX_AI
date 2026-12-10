@@ -23,6 +23,7 @@ process.env.CLIENT_ORIGIN = 'http://localhost:5173';
 process.env.RESUME_STORAGE_DIR = storageDir;
 
 const { app } = await import('../server.js');
+const { buildSkillGapAnalysis } = await import('../services/skillGapService.js');
 const { default: SkillGapAnalysis } = await import('../models/SkillGapAnalysis.js');
 const { default: LearningProgress } = await import('../models/LearningProgress.js');
 
@@ -271,6 +272,32 @@ describe('Skill gap analysis: role and resume comparisons', () => {
     assert.ok(strong.body.analysis.metrics.missingCount < data.body.analysis.metrics.missingCount);
   });
 
+  it('evaluates a saved job match against the selected resume, not the match resume', async () => {
+    const res = await agentA
+      .post('/api/skill-gap/analyze')
+      .send({ resumeId: beginnerResumeId, jobMatchId: frontendMatchId });
+
+    assert.equal(res.status, 201, JSON.stringify(res.body));
+    const analysis = res.body.analysis;
+    assert.equal(analysis.resumeId, beginnerResumeId);
+    assert.equal(analysis.jobMatchId, frontendMatchId);
+    assert.equal(analysis.requirementsSource, 'job-match');
+
+    // The saved job requirements are still imported...
+    const react = analysis.jobRequirements.essential.find((item) => item.name === 'React');
+    assert.ok(react, 'the saved job requirement should still be imported');
+    // ...but they must be evaluated against the beginner resume, not the
+    // strong resume that was used when the match report was created.
+    assert.notEqual(react.status, 'Strong');
+    assert.equal(analysis.metrics.strongCount, 0);
+    assert.ok(
+      res.body.warnings.some((warning) =>
+        /different from the resume used in the saved job match/i.test(warning)
+      ),
+      JSON.stringify(res.body.warnings)
+    );
+  });
+
   it('is deterministic and reuses the same stored analysis for unchanged inputs', async () => {
     const first = await agentA
       .post('/api/skill-gap/analyze')
@@ -300,6 +327,20 @@ describe('Skill gap analysis: role and resume comparisons', () => {
 
     assert.equal(res.status, 201, JSON.stringify(res.body));
     assert.ok(Array.isArray(res.body.warnings));
+  });
+
+  it('marks requirements uncertain and explains an unreadable resume', () => {
+    const analysis = buildSkillGapAnalysis({
+      resume: { extractedText: '', detectedSkills: [], analysis: {} },
+      roleId: 'frontend-developer',
+    });
+
+    assert.ok(analysis.uncertainSkills.length > 0);
+    assert.equal(analysis.missingSkills.length, 0);
+    assert.equal(analysis.metrics.totalGaps, 0);
+    assert.match(analysis.summary, /not contain enough readable evidence/i);
+    assert.match(analysis.summary, /Uncertain/i);
+    assert.equal(analysis.learningRoadmap.stages.length, 4);
   });
 });
 
@@ -349,10 +390,16 @@ describe('Skill gap progress tracking', () => {
     assert.equal(progress.status, 200, JSON.stringify(progress.body));
     assert.equal(progress.body.progress.length, 1);
     assert.equal(progress.body.counts.completed, 1);
+    assert.ok(progress.body.counts.totalItems > 0);
+    // Counts must be a compact summary, not the whole roadmap.
+    assert.equal(progress.body.counts.stages, undefined);
+    assert.equal(progress.body.completionPercent, progress.body.counts.completionPercent);
 
     const roadmap = await agentA.get(`/api/skill-gap/${analysisId}/roadmap`);
     assert.equal(roadmap.status, 200, JSON.stringify(roadmap.body));
     assert.equal(roadmap.body.progress.completed, 1);
+    assert.equal(roadmap.body.progress.stages, undefined);
+    assert.equal(roadmap.body.progress.totalItems, roadmap.body.roadmap.totalItems);
     assert.equal(
       roadmap.body.roadmap.stages.flatMap((stage) => stage.items).find((entry) => entry.id === firstItemId)
         .completionStatus,
@@ -367,6 +414,22 @@ describe('Skill gap progress tracking', () => {
     assert.equal(reanalysis.body.reused, true);
     assert.equal(reanalysis.body.analysis.id, analysisId);
     assert.equal(reanalysis.body.analysis.metrics.roadmap.completed, 1);
+  });
+
+  it('keeps saved progress after a fresh login session', async () => {
+    const freshAgent = request.agent(app);
+    const login = await freshAgent.post('/api/auth/login').send({
+      email: credentialsA.email,
+      password: credentialsA.password,
+    });
+    assert.equal(login.status, 200, JSON.stringify(login.body));
+
+    const reopened = await freshAgent.get(`/api/skill-gap/${analysisId}`);
+    assert.equal(reopened.status, 200, JSON.stringify(reopened.body));
+    assert.equal(reopened.body.analysis.metrics.roadmap.completed, 1);
+    const item = allRoadmapItems(reopened.body.analysis).find((entry) => entry.id === firstItemId);
+    assert.equal(item.completionStatus, 'Completed');
+    assert.equal(item.notes, 'Finished and wrote notes.');
   });
 
   it('rejects invalid status values and unknown roadmap tasks', async () => {

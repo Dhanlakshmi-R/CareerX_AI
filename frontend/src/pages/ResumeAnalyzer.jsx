@@ -5,7 +5,6 @@ import {
   AlertTriangle,
   ArrowRight,
   Award,
-  Calendar,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
@@ -25,7 +24,6 @@ import {
   XCircle,
 } from 'lucide-react';
 import api from '../services/api';
-import DemoBadge from '../components/ui/DemoBadge';
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
 
@@ -506,7 +504,7 @@ export default function ResumeAnalyzer() {
 
   const handleDelete = async (id) => {
     if (!id) return;
-    if (!window.confirm('Delete this resume and its analysis? This cannot be undone.')) return;
+    if (!window.confirm('Delete this resume? Its analysis, saved job matches and skill gap reports created from it will also be removed. This cannot be undone.')) return;
     const token = startRequest();
     setBusy('delete');
     setError('');
@@ -520,7 +518,7 @@ export default function ResumeAnalyzer() {
       }
       await refresh({ silent: true });
       if (!isLatest(token)) return;
-      setNotice('Resume and analysis deleted.');
+      setNotice('Resume and its related reports were deleted.');
     } catch (err) {
       if (isLatest(token)) setError(err.message || 'Unable to delete this resume.');
     } finally {
@@ -570,14 +568,14 @@ export default function ResumeAnalyzer() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#F4F6F3] flex items-center justify-center">
+      <div className="min-h-screen bg-warm flex items-center justify-center">
         <Loader2 size={30} className="animate-spin text-primary" />
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-[#F4F6F3]">
+    <div className="min-h-screen bg-warm">
       <div className="p-4 sm:p-6 lg:p-8 max-w-[1240px] mx-auto space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
           <div>
@@ -588,7 +586,9 @@ export default function ResumeAnalyzer() {
             </p>
           </div>
           <div className="flex items-center gap-2">
-            <DemoBadge>Rule-based engine</DemoBadge>
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-sage text-primary text-[11px] font-medium">
+              Rule-based engine
+            </span>
             {currentId && (
               <button
                 type="button"
@@ -603,13 +603,13 @@ export default function ResumeAnalyzer() {
         </div>
 
         {error && (
-          <div className="flex items-start gap-2 bg-error/10 border border-error/30 rounded-[10px] p-3 text-error text-sm">
+          <div role="alert" className="flex items-start gap-2 bg-error/10 border border-error/30 rounded-[10px] p-3 text-error text-sm">
             <AlertCircle size={16} className="mt-0.5 flex-shrink-0" /> {error}
           </div>
         )}
 
         {notice && (
-          <div className="flex items-start gap-2 bg-success/10 border border-success/30 rounded-[10px] p-3 text-success text-sm">
+          <div role="status" className="flex items-start gap-2 bg-success/10 border border-success/30 rounded-[10px] p-3 text-success text-sm">
             <CheckCircle2 size={16} className="mt-0.5 flex-shrink-0" /> {notice}
           </div>
         )}

@@ -1,27 +1,38 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
-import { Menu } from 'lucide-react';
+import { Menu, Loader2 } from 'lucide-react';
 import { AuthProvider } from './contexts/AuthContext';
 import { ResumeProvider } from './contexts/ResumeContext';
 import PrivateRoute from './components/PrivateRoute';
 
 import LandingPage from './pages/LandingPage';
-import Login from './pages/auth/Login';
-import Signup from './pages/auth/Signup';
-import Dashboard from './pages/Dashboard';
-import ResumeAnalyzer from './pages/ResumeAnalyzer';
-import ATSChecker from './pages/ATSChecker';
-import Companies from './pages/Companies';
-import CompanyProfile from './pages/CompanyProfile';
-import InterviewSession from './pages/InterviewSession';
-import SkillGap from './pages/SkillGap';
-import MyProgress from './pages/MyProgress';
-import Profile from './pages/Profile';
-import HelpSupport from './pages/HelpSupport';
-
 import Navbar from './components/Navbar';
 import Sidebar from './components/Sidebar';
 import Footer from './components/Footer';
+
+// Authenticated pages are split into separate chunks so the landing page and
+// login stay lightweight. Charts (recharts) only load when a page needs them.
+const Login = lazy(() => import('./pages/auth/Login'));
+const Signup = lazy(() => import('./pages/auth/Signup'));
+const Dashboard = lazy(() => import('./pages/Dashboard'));
+const ResumeAnalyzer = lazy(() => import('./pages/ResumeAnalyzer'));
+const ATSChecker = lazy(() => import('./pages/ATSChecker'));
+const Companies = lazy(() => import('./pages/Companies'));
+const CompanyProfile = lazy(() => import('./pages/CompanyProfile'));
+const InterviewSession = lazy(() => import('./pages/InterviewSession'));
+const SkillGap = lazy(() => import('./pages/SkillGap'));
+const MyProgress = lazy(() => import('./pages/MyProgress'));
+const Profile = lazy(() => import('./pages/Profile'));
+const HelpSupport = lazy(() => import('./pages/HelpSupport'));
+
+function PageFallback() {
+  return (
+    <div className="min-h-[60vh] flex items-center justify-center" role="status" aria-live="polite">
+      <Loader2 size={28} className="animate-spin text-primary" />
+      <span className="sr-only">Loading page…</span>
+    </div>
+  );
+}
 
 function Layout() {
   const location = useLocation();
@@ -39,6 +50,9 @@ function Layout() {
 
   return (
     <div className="min-h-screen bg-warm text-charcoal">
+      <a href="#main-content" className="skip-link">
+        Skip to main content
+      </a>
       {location.pathname === '/' && <Navbar />}
       <div className="flex">
         {showChrome && (
@@ -50,6 +64,8 @@ function Layout() {
           />
         )}
         <main
+          id="main-content"
+          tabIndex={-1}
           className={`flex-1 min-w-0 transition-all duration-200 ${
             showChrome ? (collapsed ? 'lg:ml-[72px]' : 'lg:ml-[260px]') : ''
           }`}
@@ -60,6 +76,8 @@ function Layout() {
                 onClick={() => setMobileOpen(true)}
                 className="p-2 -ml-2 rounded-lg text-charcoal hover:bg-surface transition-colors"
                 aria-label="Open navigation"
+                aria-expanded={mobileOpen}
+                aria-controls="app-sidebar"
               >
                 <Menu size={20} />
               </button>
@@ -69,25 +87,27 @@ function Layout() {
               <span className="w-8" aria-hidden="true" />
             </div>
           )}
-          <Routes>
-            <Route path="/" element={<LandingPage />} />
-            <Route path="/login" element={<Login />} />
-            <Route path="/signup" element={<Signup />} />
-            <Route path="/dashboard" element={<PrivateRoute><Dashboard /></PrivateRoute>} />
-            <Route path="/resume" element={<PrivateRoute><ResumeAnalyzer /></PrivateRoute>} />
-            <Route path="/resume/builder" element={<Navigate to="/resume" replace />} />
-            <Route path="/ats" element={<PrivateRoute><ATSChecker /></PrivateRoute>} />
-            <Route path="/companies" element={<PrivateRoute><Companies /></PrivateRoute>} />
-            <Route path="/companies/:companyId" element={<PrivateRoute><CompanyProfile /></PrivateRoute>} />
-            <Route path="/companies/:companyId/interview" element={<PrivateRoute><InterviewSession /></PrivateRoute>} />
-            <Route path="/skill-gap" element={<PrivateRoute><SkillGap /></PrivateRoute>} />
-            <Route path="/progress" element={<PrivateRoute><MyProgress /></PrivateRoute>} />
-            <Route path="/profile" element={<PrivateRoute><Profile /></PrivateRoute>} />
-            <Route path="/help" element={<PrivateRoute><HelpSupport /></PrivateRoute>} />
-            <Route path="/arena" element={<Navigate to="/companies" replace />} />
-            <Route path="/results" element={<Navigate to="/progress" replace />} />
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
+          <Suspense fallback={<PageFallback />}>
+            <Routes>
+              <Route path="/" element={<LandingPage />} />
+              <Route path="/login" element={<Login />} />
+              <Route path="/signup" element={<Signup />} />
+              <Route path="/dashboard" element={<PrivateRoute><Dashboard /></PrivateRoute>} />
+              <Route path="/resume" element={<PrivateRoute><ResumeAnalyzer /></PrivateRoute>} />
+              <Route path="/resume/builder" element={<Navigate to="/resume" replace />} />
+              <Route path="/ats" element={<PrivateRoute><ATSChecker /></PrivateRoute>} />
+              <Route path="/companies" element={<PrivateRoute><Companies /></PrivateRoute>} />
+              <Route path="/companies/:companyId" element={<PrivateRoute><CompanyProfile /></PrivateRoute>} />
+              <Route path="/companies/:companyId/interview" element={<PrivateRoute><InterviewSession /></PrivateRoute>} />
+              <Route path="/skill-gap" element={<PrivateRoute><SkillGap /></PrivateRoute>} />
+              <Route path="/progress" element={<PrivateRoute><MyProgress /></PrivateRoute>} />
+              <Route path="/profile" element={<PrivateRoute><Profile /></PrivateRoute>} />
+              <Route path="/help" element={<PrivateRoute><HelpSupport /></PrivateRoute>} />
+              <Route path="/arena" element={<Navigate to="/companies" replace />} />
+              <Route path="/results" element={<Navigate to="/progress" replace />} />
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+          </Suspense>
         </main>
       </div>
       {isPublic && !isAuth && <Footer />}

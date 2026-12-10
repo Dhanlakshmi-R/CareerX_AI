@@ -1,6 +1,10 @@
 import mongoose from 'mongoose';
 import AppError from '../utils/AppError.js';
 import Resume from '../models/Resume.js';
+import JobMatch from '../models/JobMatch.js';
+import SkillGapAnalysis from '../models/SkillGapAnalysis.js';
+import LearningProgress from '../models/LearningProgress.js';
+import InterviewPreparation from '../models/InterviewPreparation.js';
 import { LIMITS } from '../config/scoring.js';
 import {
   detectFileType,
@@ -172,9 +176,37 @@ export const getResumeById = async (req, res, next) => {
 export const deleteResume = async (req, res, next) => {
   try {
     const resume = await findOwnedResume(req);
+
+    // Saved reports are tied to the resume version they were calculated from.
+    // Remove those derived records so history and the dashboard cannot show
+    // analyses for a resume that no longer exists.
+    const analyses = await SkillGapAnalysis.find({
+      user: req.user._id,
+      resume: resume._id,
+    })
+      .select('_id')
+      .lean();
+
     await deleteResumeFile(resume.storedFileName);
     await Resume.deleteOne({ _id: resume._id, user: req.user._id });
-    return res.json({ message: 'Resume and its analysis were deleted.' });
+    await Promise.all([
+      JobMatch.deleteMany({ user: req.user._id, resume: resume._id }),
+      SkillGapAnalysis.deleteMany({ user: req.user._id, resume: resume._id }),
+      LearningProgress.deleteMany({
+        user: req.user._id,
+        analysis: { $in: analyses.map((item) => item._id) },
+      }),
+      // Preparation workspaces keep their snapshots, but must not keep a
+      // reference to a deleted resume.
+      InterviewPreparation.updateMany(
+        { user: req.user._id, resume: resume._id },
+        { $set: { resume: null } }
+      ),
+    ]);
+
+    return res.json({
+      message: 'Resume, its analysis, related job matches and skill gap reports were deleted.',
+    });
   } catch (error) {
     return next(error);
   }

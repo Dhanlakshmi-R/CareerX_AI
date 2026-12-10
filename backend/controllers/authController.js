@@ -20,14 +20,16 @@ const safeUser = (user) => ({
 
 const normalizeEmail = (email = '') => String(email).trim().toLowerCase();
 
-const generateToken = (res, userId) => {
+const generateToken = (res, user) => {
   if (!process.env.JWT_SECRET) {
     throw new Error('JWT_SECRET is not configured');
   }
 
-  const token = jwt.sign({ id: userId }, process.env.JWT_SECRET, {
-    expiresIn: getTokenExpiry(),
-  });
+  const token = jwt.sign(
+    { id: user._id, v: user.tokenVersion || 0 },
+    process.env.JWT_SECRET,
+    { expiresIn: getTokenExpiry(), algorithm: 'HS256' }
+  );
 
   res.cookie(AUTH_COOKIE_NAME, token, getAuthCookieOptions());
 };
@@ -80,7 +82,7 @@ export const register = async (req, res, next) => {
       throw profileError;
     }
 
-    generateToken(res, user._id);
+    generateToken(res, user);
 
     return res.status(201).json({
       ...safeUser(user),
@@ -98,7 +100,7 @@ export const login = async (req, res, next) => {
   const { email, password } = req.body;
 
   try {
-    const user = await User.findOne({ email: normalizeEmail(email) }).select('+password');
+    const user = await User.findOne({ email: normalizeEmail(email) }).select('+password +tokenVersion');
 
     if (!user || !(await user.matchPassword(password))) {
       return res.status(401).json({ message: 'Invalid email or password' });
@@ -108,14 +110,28 @@ export const login = async (req, res, next) => {
       return res.status(403).json({ message: 'This account is not active. Please contact support.' });
     }
 
-    generateToken(res, user._id);
+    generateToken(res, user);
     return res.json(safeUser(user));
   } catch (error) {
     return next(error);
   }
 };
 
-export const logout = (req, res) => {
+export const logout = async (req, res) => {
+  // Invalidate the presented token server-side as well as clearing the cookie,
+  // so a copied cookie cannot be replayed after the user logs out.
+  const token = req.cookies?.[AUTH_COOKIE_NAME];
+  if (token) {
+    try {
+      const decoded = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
+      if (decoded?.id) {
+        await User.updateOne({ _id: decoded.id }, { $inc: { tokenVersion: 1 } });
+      }
+    } catch {
+      // Expired or malformed session: clearing the cookie is enough.
+    }
+  }
+
   res.clearCookie(AUTH_COOKIE_NAME, getClearAuthCookieOptions());
   return res.json({ message: 'Logged out successfully' });
 };

@@ -1,10 +1,22 @@
 import { Router } from 'express';
 import { body } from 'express-validator';
+import { rateLimit } from 'express-rate-limit';
 import { register, login, logout, me } from '../controllers/authController.js';
 import { protect } from '../middleware/authMiddleware.js';
 import { validate } from '../middleware/validate.js';
 
 const router = Router();
+
+// Brute-force protection for credential endpoints. Disabled in tests so the
+// suite can exercise repeated login attempts without hitting the window.
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 20,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  skip: () => process.env.NODE_ENV === 'test',
+  message: { message: 'Too many attempts. Please wait a few minutes and try again.' },
+});
 
 const emailValidator = body('email')
   .trim()
@@ -42,6 +54,7 @@ const optionalProfileValidators = [
 
 router.post(
   '/register',
+  authLimiter,
   [
     body('name')
       .trim()
@@ -57,6 +70,7 @@ router.post(
 
 router.post(
   '/login',
+  authLimiter,
   [
     emailValidator,
     body('password').isString().notEmpty().withMessage('Password is required'),

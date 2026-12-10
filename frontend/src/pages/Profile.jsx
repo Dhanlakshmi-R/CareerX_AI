@@ -150,14 +150,14 @@ export default function Profile() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#F4F6F3] flex items-center justify-center">
+      <div className="min-h-screen bg-warm flex items-center justify-center">
         <div className="animate-spin rounded-full h-12 w-12 border-2 border-primary border-t-transparent" />
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-[#F4F6F3]">
+    <div className="min-h-screen bg-warm">
       <div className="p-4 sm:p-6 lg:p-8 max-w-[1240px] mx-auto space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div>
@@ -202,13 +202,13 @@ export default function Profile() {
         </div>
 
         {error && (
-          <div className="flex items-start gap-2 bg-error/10 border border-error/40 rounded-[10px] p-3 text-error text-sm">
+          <div role="alert" className="flex items-start gap-2 bg-error/10 border border-error/40 rounded-[10px] p-3 text-error text-sm">
             <AlertCircle size={16} className="mt-0.5 flex-shrink-0" /> {error}
           </div>
         )}
 
         {success && (
-          <div className="flex items-start gap-2 bg-success/10 border border-success/30 rounded-[10px] p-3 text-success text-sm">
+          <div role="status" className="flex items-start gap-2 bg-success/10 border border-success/30 rounded-[10px] p-3 text-success text-sm">
             <CheckCircle2 size={16} className="mt-0.5 flex-shrink-0" /> {success}
           </div>
         )}
@@ -252,8 +252,9 @@ export default function Profile() {
           <div className="lg:col-span-2 bg-white border border-borderc rounded-[14px] p-6 shadow-card space-y-5">
             <div className="grid sm:grid-cols-2 gap-4">
               <div>
-                <label className="text-xs text-muted font-medium mb-1 block">Full name</label>
+                <label htmlFor="profile-full-name" className="text-xs text-muted font-medium mb-1 block">Full name</label>
                 <input
+                  id="profile-full-name"
                   disabled={!editing}
                   value={profile.fullName}
                   onChange={(e) => update('fullName', e.target.value)}
@@ -268,8 +269,9 @@ export default function Profile() {
                 </div>
               </div>
               <div>
-                <label className="text-xs text-muted font-medium mb-1 block">Phone</label>
+                <label htmlFor="profile-phone" className="text-xs text-muted font-medium mb-1 block">Phone</label>
                 <input
+                  id="profile-phone"
                   disabled={!editing}
                   value={profile.phone}
                   onChange={(e) => update('phone', e.target.value)}
@@ -279,8 +281,9 @@ export default function Profile() {
                 />
               </div>
               <div>
-                <label className="text-xs text-muted font-medium mb-1 block">Location</label>
+                <label htmlFor="profile-location" className="text-xs text-muted font-medium mb-1 block">Location</label>
                 <input
+                  id="profile-location"
                   disabled={!editing}
                   value={profile.location}
                   onChange={(e) => update('location', e.target.value)}
@@ -290,8 +293,9 @@ export default function Profile() {
                 />
               </div>
               <div>
-                <label className="text-xs text-muted font-medium mb-1 block">College</label>
+                <label htmlFor="profile-college" className="text-xs text-muted font-medium mb-1 block">College</label>
                 <input
+                  id="profile-college"
                   disabled={!editing}
                   value={profile.college}
                   onChange={(e) => update('college', e.target.value)}
@@ -301,8 +305,9 @@ export default function Profile() {
                 />
               </div>
               <div>
-                <label className="text-xs text-muted font-medium mb-1 block">Degree</label>
+                <label htmlFor="profile-degree" className="text-xs text-muted font-medium mb-1 block">Degree</label>
                 <input
+                  id="profile-degree"
                   disabled={!editing}
                   value={profile.degree}
                   onChange={(e) => update('degree', e.target.value)}
@@ -312,8 +317,9 @@ export default function Profile() {
                 />
               </div>
               <div>
-                <label className="text-xs text-muted font-medium mb-1 block">Department</label>
+                <label htmlFor="profile-department" className="text-xs text-muted font-medium mb-1 block">Department</label>
                 <input
+                  id="profile-department"
                   disabled={!editing}
                   value={profile.department}
                   onChange={(e) => update('department', e.target.value)}
@@ -324,8 +330,9 @@ export default function Profile() {
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="text-xs text-muted font-medium mb-1 block">Graduation year</label>
+                  <label htmlFor="profile-graduation-year" className="text-xs text-muted font-medium mb-1 block">Graduation year</label>
                   <input
+                    id="profile-graduation-year"
                     disabled={!editing}
                     value={profile.graduationYear}
                     onChange={(e) => update('graduationYear', e.target.value.replace(/\D/g, '').slice(0, 4))}
@@ -336,8 +343,9 @@ export default function Profile() {
                   />
                 </div>
                 <div>
-                  <label className="text-xs text-muted font-medium mb-1 block">CGPA</label>
+                  <label htmlFor="profile-cgpa" className="text-xs text-muted font-medium mb-1 block">CGPA</label>
                   <input
+                    id="profile-cgpa"
                     disabled={!editing}
                     value={profile.cgpa}
                     onChange={(e) => update('cgpa', e.target.value)}
@@ -358,10 +366,11 @@ export default function Profile() {
               { key: 'interests', label: 'Career interests', placeholder: 'Software Engineering, Data Science' },
             ].map(({ key, label, placeholder }) => (
               <div key={key}>
-                <label className="text-xs text-muted font-medium mb-2 block">{label}</label>
+                <label htmlFor={`profile-${key}`} className="text-xs text-muted font-medium mb-2 block">{label}</label>
                 {editing ? (
                   <>
                     <input
+                      id={`profile-${key}`}
                       value={listDrafts[key]}
                       onChange={(e) => setListDrafts((current) => ({ ...current, [key]: e.target.value }))}
                       placeholder={placeholder}

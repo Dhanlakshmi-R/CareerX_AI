@@ -267,10 +267,7 @@ export const saveMatch = async (req, res) => {
     if (target.error) return validationError(res, target.error);
 
     const result = buildJobMatch({ resume: target.resume, job: target.job });
-    const match = await JobMatch.create({
-      user: req.user._id,
-      resume: target.resume._id,
-      jobDescription: target.job._id,
+    const payload = {
       jobTitle: result.jobSnapshot.title,
       companyName: result.jobSnapshot.company,
       jobDescriptionHash: result.jobDescriptionHash,
@@ -299,9 +296,34 @@ export const saveMatch = async (req, res) => {
       resumeSnapshot: result.resumeSnapshot,
       resumeSkills: result.resumeSkills,
       limitationNote: result.limitationNote,
+    };
+
+    // Saving the same unchanged analysis again updates the existing report
+    // instead of adding a duplicate entry to history and the dashboard average.
+    const existing = await JobMatch.findOne({
+      user: req.user._id,
+      resume: target.resume._id,
+      jobDescription: target.job._id,
+      resumeContentHash: result.resumeContentHash,
+      jobDescriptionHash: result.jobDescriptionHash,
+      version: result.version,
+      configVersion: result.configVersion,
     });
 
-    res.status(201).json({ success: true, match: matchResponse(match) });
+    if (existing) {
+      existing.set(payload);
+      await existing.save();
+      return res.json({ success: true, reused: true, match: matchResponse(existing) });
+    }
+
+    const match = await JobMatch.create({
+      user: req.user._id,
+      resume: target.resume._id,
+      jobDescription: target.job._id,
+      ...payload,
+    });
+
+    res.status(201).json({ success: true, reused: false, match: matchResponse(match) });
   } catch (error) {
     console.error('Save match error:', error);
     const status = error.statusCode || 500;

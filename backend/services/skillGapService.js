@@ -117,6 +117,25 @@ const buildHintMap = (jobMatch) => {
   return map;
 };
 
+/**
+ * A saved job match stores the status of every requirement for the resume it
+ * was run against. Those statuses are only valid for that same resume content.
+ * Reusing them for a different resume would carry evidence across resumes and
+ * could mark a skill as Strong even though the selected resume never mentions
+ * it, so hints are used only when the match and the selected resume agree.
+ */
+const matchAppliesToResume = (jobMatch, resumeContext) => {
+  if (!jobMatch) return false;
+  const matchHash = String(
+    jobMatch.resumeContentHash || plain(jobMatch.resumeSnapshot)?.contentHash || ''
+  ).trim();
+  const resumeHash = String(resumeContext?.contentHash || '').trim();
+  if (matchHash && resumeHash) return matchHash === resumeHash;
+  const matchResumeId = String(jobMatch.resume || jobMatch.resumeId || '').trim();
+  const resumeId = String(resumeContext?.resumeSnapshot?.id || '').trim();
+  return Boolean(matchResumeId && resumeId && matchResumeId === resumeId);
+};
+
 const classifyRequirement = (requirement, resumeContext, hintMap) => {
   if (!resumeContext.text.trim()) {
     return {
@@ -855,14 +874,24 @@ const buildRecommendedSkills = (evaluated, requirements) => {
   return recommended.slice(0, 10);
 };
 
-const buildSummary = ({ targetRole, missing, developing, strong, roadmap }) => {
+const buildSummary = ({ targetRole, missing, developing, strong, uncertain = [], roadmap }) => {
+  const uncertainNote = uncertain.length
+    ? ` ${uncertain.length} requirement${uncertain.length === 1 ? '' : 's'} could not be verified and ${
+        uncertain.length === 1 ? 'is' : 'are'
+      } marked Uncertain.`
+    : '';
+
+  if (!missing.length && !developing.length && !strong.length && uncertain.length) {
+    return `The selected resume does not contain enough readable evidence to assess ${targetRole}.${uncertainNote} Upload a readable resume or re-run the Resume Analyzer before relying on this report.`;
+  }
   if (!missing.length && !developing.length) {
-    return `No required skill gaps were identified for ${targetRole} from the selected resume. Your roadmap focuses on strengthening existing evidence and advanced preparation.`;
+    return `No required skill gaps were identified for ${targetRole} from the selected resume.${uncertainNote} Your roadmap focuses on strengthening existing evidence and advanced preparation.`;
   }
   const parts = [];
   if (missing.length) parts.push(`${missing.length} required skill${missing.length === 1 ? '' : 's'} missing`);
   if (developing.length) parts.push(`${developing.length} skill${developing.length === 1 ? '' : 's'} needing stronger evidence`);
   if (strong.length) parts.push(`${strong.length} strong required skill${strong.length === 1 ? '' : 's'}`);
+  if (uncertain.length) parts.push(`${uncertain.length} requirement${uncertain.length === 1 ? '' : 's'} unverified`);
   return `${parts.join(', ')} for ${targetRole}. The roadmap contains ${roadmap.totalItems} practical learning tasks across four stages.`;
 };
 
@@ -889,7 +918,9 @@ export const buildSkillGapAnalysis = ({
     targetRole: targetRole || jobMatch?.jobTitle || roleDefinition?.title || 'target role',
     manualRequirements,
   });
-  const hintMap = buildHintMap(jobMatch);
+  const hintMap = matchAppliesToResume(jobMatch, resumeContext)
+    ? buildHintMap(jobMatch)
+    : new Map();
   const evaluated = evaluateRequirements(requirements, resumeContext, hintMap);
   const allEvaluated = [...evaluated.essential, ...evaluated.preferred, ...evaluated.professional];
   const profile = buildCurrentProfile(resumeContext, allEvaluated);
@@ -996,6 +1027,7 @@ export const buildSkillGapAnalysis = ({
       missing: missingSkills,
       developing: developingSkills,
       strong: strongSkills,
+      uncertain: uncertainSkills,
       roadmap,
     }),
     limitationNote: LIMITATION_NOTE,
@@ -1046,7 +1078,16 @@ export const mergeProgress = (analysis, progressRecords = []) => {
   roadmap.notStarted = notStarted;
   roadmap.completionPercent = completionPercent;
 
-  return { roadmap, roadmapMetrics: roadmap };
+  return {
+    roadmap,
+    roadmapMetrics: {
+      totalItems,
+      completed,
+      inProgress,
+      notStarted,
+      completionPercent,
+    },
+  };
 };
 
 /** API-safe analysis payload with progress merged. */

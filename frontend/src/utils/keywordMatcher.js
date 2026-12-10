@@ -125,7 +125,6 @@ export function calculateATSScore(resume, jobDescription) {
     ${resume.projects.map(p => p.title + ' ' + (p.description || '')).join(' ') || ''}
   `;
 
-  const processedJobDesc = processText(jobDescription);
   const processedResume = processText(resumeText);
 
   // Extract keywords from job description
