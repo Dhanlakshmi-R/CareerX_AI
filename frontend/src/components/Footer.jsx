@@ -8,7 +8,7 @@ const contact = {
 
 // BASE_URL keeps this working when the app is hosted under a sub-path
 // (for example GitHub Pages project sites) instead of the domain root.
-const resumeUrl = `${import.meta.env.BASE_URL}resume/my-resume.pdf`;
+const resumeUrl = `${import.meta.env.BASE_URL}resume.pdf`;
 
 export default function Footer() {
   return (
