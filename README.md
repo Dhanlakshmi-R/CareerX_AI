@@ -281,3 +281,5 @@ This project is developed for academic and educational purposes. Add an appropri
   <b>CareerX AI</b><br/>
   Empowering Students for Better Career Opportunities.
 </p>
+
+<!-- mongodb+srv://dhanlaxmi291_db_user:<db_password>@cluster0.cfjqrni.mongodb.net/ -->

@@ -1,8 +1,21 @@
+import dns from 'node:dns';
 import mongoose from 'mongoose';
 
 export const connectDB = async () => {
   if (!process.env.MONGO_URI) {
     throw new Error('MONGO_URI is not configured');
+  }
+
+  // Some networks refuse SRV lookups even though normal DNS works, which
+  // prevents `mongodb+srv://` URIs (MongoDB Atlas) from resolving. Setting
+  // MONGO_DNS_SERVERS (for example 8.8.8.8,1.1.1.1) gives the driver a
+  // reliable resolver without changing the connection string.
+  const dnsServers = String(process.env.MONGO_DNS_SERVERS || '')
+    .split(',')
+    .map((value) => value.trim())
+    .filter(Boolean);
+  if (dnsServers.length) {
+    dns.setServers(dnsServers);
   }
 
   mongoose.set('strictQuery', true);
