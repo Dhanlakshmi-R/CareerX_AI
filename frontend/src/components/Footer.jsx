@@ -6,6 +6,10 @@ const contact = {
   linkedin: import.meta.env.VITE_LINKEDIN_URL || '',
 };
 
+// BASE_URL keeps this working when the app is hosted under a sub-path
+// (for example GitHub Pages project sites) instead of the domain root.
+const resumeUrl = `${import.meta.env.BASE_URL}resume/my-resume.pdf`;
+
 export default function Footer() {
   return (
     <footer className="bg-footer text-footertext">
@@ -77,7 +81,7 @@ export default function Footer() {
               )}
               <li>
                 <a
-                  href="/resume/my-resume.pdf"
+                  href={resumeUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-2 text-footermuted hover:text-footertext transition-colors"
