@@ -73,7 +73,7 @@ export default function AdminLayout() {
         {/* Admin Sidebar */}
         <aside
           id="admin-sidebar"
-          className={`fixed lg:static inset-y-0 left-0 z-40 w-[260px] bg-white border-r border-borderc transition-transform duration-200 ease-in-out flex flex-col ${
+          className={`fixed lg:sticky top-0 left-0 z-40 h-screen w-[260px] bg-white border-r border-borderc transition-all duration-200 ease-in-out flex flex-col ${
             mobileOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
           } ${collapsed ? 'lg:w-[72px]' : ''}`}
           aria-label="Admin navigation"
