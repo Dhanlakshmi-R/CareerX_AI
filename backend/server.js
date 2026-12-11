@@ -9,6 +9,11 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { connectDB } from './config/db.js';
 import authRoutes from './routes/authRoutes.js';
+import adminAuthRoutes from './routes/adminAuthRoutes.js';
+import adminDashboardRoutes from './routes/adminDashboardRoutes.js';
+import adminStudentRoutes from './routes/adminStudentRoutes.js';
+import adminFeedbackRoutes from './routes/adminFeedbackRoutes.js';
+import adminAnnouncementRoutes from './routes/adminAnnouncementRoutes.js';
 import profileRoutes from './routes/profileRoutes.js';
 import dashboardRoutes from './routes/dashboardRoutes.js';
 import resumeRoutes from './routes/resumeRoutes.js';
@@ -17,7 +22,10 @@ import skillGapRoutes from './routes/skillGapRoutes.js';
 import companyRoutes from './routes/companyRoutes.js';
 import companyPreparationRoutes from './routes/companyPreparationRoutes.js';
 import mockInterviewRoutes from './routes/mockInterviewRoutes.js';
+import feedbackRoutes from './routes/feedbackRoutes.js';
+import announcementRoutes from './routes/announcementRoutes.js';
 import { errorHandler, notFound } from './middleware/errorMiddleware.js';
+import { rejectUnsafeInput } from './middleware/requestSanitizer.js';
 
 dotenv.config();
 
@@ -60,7 +68,7 @@ const apiLimiter = rateLimit({
   standardHeaders: 'draft-7',
   legacyHeaders: false,
   skip: () => process.env.NODE_ENV === 'test',
-  message: { message: 'Too many requests. Please try again in a few minutes.' },
+  message: { message: 'Too many requests. Please try again in a few minutes.' }
 });
 
 app.use(
@@ -74,6 +82,7 @@ app.use(
 );
 app.use(express.json({ limit: '1mb' }));
 app.use(cookieParser());
+app.use('/api', rejectUnsafeInput);
 
 app.get('/api/health', (req, res) =>
   res.json({
@@ -85,6 +94,11 @@ app.get('/api/health', (req, res) =>
 
 app.use('/api', apiLimiter);
 app.use('/api/auth', authRoutes);
+app.use('/api/admin/auth', adminAuthRoutes);
+app.use('/api/admin', adminDashboardRoutes);
+app.use('/api/admin/students', adminStudentRoutes);
+app.use('/api/admin/feedback', adminFeedbackRoutes);
+app.use('/api/admin/announcements', adminAnnouncementRoutes);
 app.use('/api/profile', profileRoutes);
 app.use('/api/dashboard', dashboardRoutes);
 app.use('/api/resume', resumeRoutes);
@@ -93,6 +107,8 @@ app.use('/api/skill-gap', skillGapRoutes);
 app.use('/api/companies', companyRoutes);
 app.use('/api/company-preparation', companyPreparationRoutes);
 app.use('/api/mock-interviews', mockInterviewRoutes);
+app.use('/api/feedback', feedbackRoutes);
+app.use('/api/announcements', announcementRoutes);
 
 // Interactive API docs (Swagger UI, loads from CDN).
 // Disabled in production by default (it pulls third-party scripts from unpkg

@@ -18,8 +18,10 @@ export default function Login() {
     setError('');
     try {
       setLoading(true);
-      await login(email, password);
-      navigate('/dashboard');
+      const authenticatedUser = await login(email, password);
+      // One login form for both roles: administrators are sent to the admin
+      // console, students keep their existing dashboard.
+      navigate(authenticatedUser?.role === 'admin' ? '/admin/dashboard' : '/dashboard');
     } catch (err) {
       setError(err.message || 'Login failed');
     } finally {

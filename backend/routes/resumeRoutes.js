@@ -47,7 +47,7 @@ const uploadLimiter = rateLimit({
   standardHeaders: 'draft-7',
   legacyHeaders: false,
   skip: () => process.env.NODE_ENV === 'test',
-  message: { message: 'Too many uploads. Please wait a few minutes and try again.' },
+  message: { message: 'Too many uploads. Please wait a few minutes and try again.' }
 });
 
 router.use(protect);
@@ -58,8 +58,8 @@ router.put('/:resumeId/reanalyze', reanalyzeResume);
 router.get('/me', getMyResume);
 router.get('/history', getHistory);
 router.get('/compare/:baseId/:targetId', compareResumes);
-router.patch('/:resumeId/checklist/:taskId', updateChecklistTask);
 router.get('/:resumeId', getResumeById);
 router.delete('/:resumeId', deleteResume);
+router.patch('/:resumeId/checklist/:taskId', updateChecklistTask);
 
 export default router;

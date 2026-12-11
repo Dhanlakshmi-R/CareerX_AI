@@ -66,6 +66,8 @@ const questionSchema = new mongoose.Schema(
     evaluates: { type: String, default: '' },
     expectedConcepts: { type: [String], default: [] },
     hint: { type: String, default: '' },
+    answer: { type: String, default: '' },
+    round: { type: String, default: '' },
     source: { type: String, default: '' },
   },
   { _id: false }

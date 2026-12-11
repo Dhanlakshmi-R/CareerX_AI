@@ -26,32 +26,97 @@ const listFrom = (value, max = COMPANY_INTELLIGENCE_LIMITS.maxCompanyListItems) 
 };
 
 const isUrl = (value) => !value || /^https?:\/\/[^\s]+$/i.test(value);
+const isHexColor = (value) => /^#[0-9a-f]{6}$/i.test(String(value || ''));
+
+const listWith = (value, maxItems = 30, maxChars = 160) => {
+  const raw = Array.isArray(value) ? value : String(value || '').split(/[\n,;|]+/);
+  return [...new Set(raw.map((item) => clean(item, maxChars)).filter(Boolean))].slice(0, maxItems);
+};
+
+const normalizeLogo = (source) => {
+  const value = isObject(source) ? source : {};
+  const initials = clean(value.initials, 3).toUpperCase();
+  const color = isHexColor(value.color) ? value.color.toLowerCase() : '';
+  return { initials, color };
+};
+
+const normalizeResources = (value, maxItems = 20) => {
+  const raw = Array.isArray(value) ? value : [];
+  return raw
+    .map((entry) => {
+      if (typeof entry === 'string') return { label: clean(entry, 200), url: '' };
+      if (!isObject(entry)) return null;
+      const url = clean(entry.url, 300);
+      return { label: clean(entry.label || entry.title || url, 200), url };
+    })
+    .filter((entry) => entry && (entry.label || entry.url))
+    .slice(0, maxItems);
+};
+
+const normalizeHiringInformation = (value) => {
+  const source = isObject(value) ? value : {};
+  return {
+    eligibility: clean(source.eligibility, 2000),
+    eligibleBranches: listWith(source.eligibleBranches),
+    eligibleYears: listWith(source.eligibleYears),
+    hiringRounds: listWith(source.hiringRounds || source.rounds),
+    selectionProcess: clean(source.selectionProcess, 4000),
+  };
+};
+
+const normalizeRequiredSkills = (value) => {
+  const source = isObject(value) ? value : {};
+  return {
+    programmingLanguages: listWith(source.programmingLanguages || source.languages),
+    technicalSkills: listWith(source.technicalSkills || source.skills),
+    coreSubjects: listWith(source.coreSubjects || source.subjects),
+    toolsAndTechnologies: listWith(source.toolsAndTechnologies || source.tools),
+  };
+};
+
+const normalizePreparationTopics = (value) => {
+  const source = isObject(value) ? value : {};
+  return {
+    importantConcepts: listWith(source.importantConcepts || source.concepts),
+    topicsToStudy: listWith(source.topicsToStudy || source.topics),
+    interviewTips: listWith(source.interviewTips || source.tips, 30, 400),
+    resources: normalizeResources(source.resources),
+  };
+};
+
+const storedList = (...values) => {
+  for (const value of values) {
+    if (Array.isArray(value) && value.length) return value;
+  }
+  return [];
+};
 
 let seedPromise = null;
 
 /**
- * Seeds the curated company directory once per process. Public overview data is
- * updated in place so the directory stays consistent after a database reset.
+ * Seeds the curated company directory once per process.
+ *
+ * Existing companies are intentionally left untouched: administrators can edit
+ * or deactivate seeded companies, and re-running the seed must never overwrite
+ * those changes (for example by reactivating an inactive company).
  */
 export const ensureCompanySeed = async () => {
   if (!seedPromise) {
     seedPromise = (async () => {
       for (const entry of COMPANY_SEED) {
-        const payload = {
-          ...entry,
-          createdBy: null,
-          verificationStatus: 'public-overview',
-        };
         const existing = await Company.findOne({ name: entry.name }).select('_id').lean();
-        if (existing) {
-          await Company.updateOne({ _id: existing._id }, { $set: payload });
-        } else {
-          await Company.updateOne(
-            { slug: entry.slug, createdBy: null },
-            { $set: payload },
-            { upsert: true }
-          );
-        }
+        if (existing) continue;
+        await Company.updateOne(
+          { slug: entry.slug },
+          {
+            $setOnInsert: {
+              ...entry,
+              createdBy: null,
+              verificationStatus: 'public-overview',
+            },
+          },
+          { upsert: true }
+        );
       }
       return true;
     })().catch((error) => {
@@ -67,6 +132,9 @@ export const resetCompanySeedCache = () => {
 };
 
 export const companyAccessFilter = (userId) => ({
+  // Administrators can deactivate a company; it stays visible to its creator
+  // but disappears from every other student's search results.
+  verificationStatus: { $ne: 'inactive' },
   $or: [{ createdBy: null }, { createdBy: userId }],
 });
 
@@ -88,15 +156,18 @@ export const toCompanySummary = (company) => ({
   id: String(company._id || company.id),
   name: company.name,
   slug: company.slug,
+  logo: company.logo || {},
   industry: company.industry || '',
   website: company.website || '',
-  headquarters: company.headquarters || '',
+  location: company.location || company.headquarters || '',
+  headquarters: company.headquarters || company.location || '',
   description: company.description || '',
   technologyAreas: company.technologyAreas || [],
   roles: enrichRoles(company.roles || []),
   verificationStatus: company.verificationStatus || 'user-provided',
   sourceCount: (company.sources || []).length,
   isUserProvided: company.verificationStatus === 'user-provided',
+  isActive: company.verificationStatus !== 'inactive',
   createdAt: company.createdAt || null,
   updatedAt: company.updatedAt || null,
 });
@@ -235,13 +306,54 @@ export const toCompanyDetail = (company, { roleId = '' } = {}) => {
     (roleId && (findRoleDefinition(roleId)?.id || roleId)) ||
     company.roles?.[0]?.roleId ||
     'software-engineer';
+  const generatedHiring = buildHiringInformation(company);
+  const storedHiring = normalizeHiringInformation(company.hiringInformation);
+  const storedSkills = normalizeRequiredSkills(company.requiredSkills);
+  const storedTopics = normalizePreparationTopics(company.preparationTopics);
+
+  const curatedSkills = [...storedSkills.programmingLanguages, ...storedSkills.technicalSkills];
+  const requiredSkills = storedList(curatedSkills, generatedHiring.requiredSkills);
+  const preferredSkills = storedList(
+    storedSkills.toolsAndTechnologies,
+    storedSkills.coreSubjects,
+    generatedHiring.preferredSkills
+  );
+  const hasStoredHiring = Boolean(
+    storedHiring.eligibility ||
+      storedHiring.eligibleBranches.length ||
+      storedHiring.eligibleYears.length ||
+      storedHiring.hiringRounds.length ||
+      storedHiring.selectionProcess
+  );
+
   return {
     ...summary,
+    logo: company.logo || {},
+    location: company.location || company.headquarters || '',
     overview: company.overview || company.description || '',
     productsAndServices: company.productsAndServices || [],
     officialCareersUrl: company.officialCareersUrl || '',
     sources: company.sources || [],
-    hiringInformation: buildHiringInformation(company),
+    hiringInformation: {
+      ...generatedHiring,
+      requiredSkills,
+      preferredSkills,
+      coreSubjects: storedSkills.coreSubjects,
+      toolsAndTechnologies: storedSkills.toolsAndTechnologies,
+      programmingLanguages: storedSkills.programmingLanguages,
+      ...(storedHiring.eligibility ? { eligibility: storedHiring.eligibility } : {}),
+      ...(storedHiring.eligibleBranches.length
+        ? { eligibleBranches: storedHiring.eligibleBranches }
+        : {}),
+      ...(storedHiring.eligibleYears ? { eligibleYears: storedHiring.eligibleYears } : {}),
+      ...(storedHiring.hiringRounds ? { hiringRounds: storedHiring.hiringRounds } : {}),
+      ...(storedHiring.selectionProcess
+        ? { selectionProcess: storedHiring.selectionProcess }
+        : {}),
+      hasStoredContent: hasStoredHiring,
+    },
+    requiredSkills: storedSkills,
+    preparationTopics: storedTopics,
     interviewInformation: buildInterviewInformation(company, selectedRoleId),
     preparationInsights: buildPreparationInsights(company, selectedRoleId),
     selectedRoleId,
@@ -250,27 +362,44 @@ export const toCompanyDetail = (company, { roleId = '' } = {}) => {
   };
 };
 
+/**
+ * Full record used by the admin company workspace. Includes every editable
+ * field so the workspace can send a complete update without clearing values.
+ */
+export const toAdminCompanyDetail = (company) => ({
+  ...toCompanySummary(company),
+  logo: normalizeLogo(company.logo),
+  overview: company.overview || '',
+  productsAndServices: company.productsAndServices || [],
+  officialCareersUrl: company.officialCareersUrl || '',
+  sources: company.sources || [],
+  hiringInformation: normalizeHiringInformation(company.hiringInformation),
+  requiredSkills: normalizeRequiredSkills(company.requiredSkills),
+  preparationTopics: normalizePreparationTopics(company.preparationTopics),
+});
+
 export const listCompanies = async (userId, { search = '', industry = '', role = '' } = {}) => {
   await ensureCompanySeed();
   const term = clean(search, 120);
-  const filter = { ...companyAccessFilter(userId) };
-  if (industry && industry !== 'all') filter.industry = industry;
-  if (role && role !== 'all') filter['roles.roleId'] = role;
+  const clauses = [companyAccessFilter(userId)];
   if (term) {
     const regex = new RegExp(term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
-    filter.$and = [
-      {
-        $or: [
-          { name: regex },
-          { industry: regex },
-          { description: regex },
-          { overview: regex },
-          { productsAndServices: regex },
-          { technologyAreas: regex },
-        ],
-      },
-    ];
+    clauses.push({
+      $or: [
+        { name: regex },
+        { industry: regex },
+        { description: regex },
+        { overview: regex },
+        { productsAndServices: regex },
+        { technologyAreas: regex },
+      ],
+    });
   }
+  // Keep the access clause inside $and instead of overwriting it when a search
+  // term is present; otherwise another user's private companies would leak.
+  const filter = clauses.length === 1 ? clauses[0] : { $and: clauses };
+  if (industry && industry !== 'all') filter.industry = industry;
+  if (role && role !== 'all') filter['roles.roleId'] = role;
   const companies = await Company.find(filter).sort({ name: 1 }).lean();
   return companies.map(toCompanySummary);
 };
@@ -320,14 +449,19 @@ export const normalizeCompanyPayload = (body = {}) => {
 
   return {
     name,
+    logo: normalizeLogo(source.logo),
     industry: clean(source.industry, 120),
     website,
-    headquarters: clean(source.headquarters, 200),
+    location: clean(source.location || source.headquarters, 200),
+    headquarters: clean(source.headquarters || source.location, 200),
     description: clean(source.description, COMPANY_INTELLIGENCE_LIMITS.maxCompanyDescriptionChars),
     overview: clean(source.overview || source.description, COMPANY_INTELLIGENCE_LIMITS.maxCompanyDescriptionChars),
     productsAndServices: listFrom(source.productsAndServices || source.products),
     technologyAreas: listFrom(source.technologyAreas || source.technologies),
     roles,
+    hiringInformation: normalizeHiringInformation(source.hiringInformation),
+    requiredSkills: normalizeRequiredSkills(source.requiredSkills),
+    preparationTopics: normalizePreparationTopics(source.preparationTopics),
     officialCareersUrl,
   };
 };
@@ -340,6 +474,10 @@ export const validateCompanyPayload = (payload) => {
     return 'Careers URL must be a valid http(s) URL.';
   }
   if (!payload.roles.length) return 'Select at least one role for this company.';
+  const invalidResource = (payload.preparationTopics?.resources || []).find(
+    (entry) => entry.url && !isUrl(entry.url)
+  );
+  if (invalidResource) return 'Preparation resource links must be valid http(s) URLs.';
   return '';
 };
 

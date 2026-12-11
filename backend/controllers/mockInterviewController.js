@@ -14,6 +14,7 @@ import {
   toMockInterviewResponse,
 } from '../services/interviewPreparationService.js';
 import { buildPerformanceReport, evaluateAnswer } from '../services/answerEvaluationService.js';
+import { companyQuestionRecords, mergeCompanyQuestions } from '../services/interviewQuestionService.js';
 import { getCompanyByKey } from '../services/companyService.js';
 
 const isObject = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
@@ -57,6 +58,11 @@ const resolveQuestionSource = async ({ userId, body }) => {
       user: userId,
     }).lean();
     if (!preparation) return { error: 'Preparation workspace not found.', status: 404 };
+    const companyQuestions = await companyQuestionRecords(preparation.company);
+    preparation.questionBank = mergeCompanyQuestions(
+      preparation.questionBank || [],
+      companyQuestions
+    );
     return { preparation };
   }
 
@@ -70,6 +76,8 @@ const resolveQuestionSource = async ({ userId, body }) => {
   if (!company) return { error: 'Company not found.', status: 404 };
 
   const preparation = buildPreparation({ company, roleId, targetRole });
+  const companyQuestions = await companyQuestionRecords(company._id);
+  preparation.questionBank = mergeCompanyQuestions(preparation.questionBank || [], companyQuestions);
   return {
     preparation: {
       ...preparation,

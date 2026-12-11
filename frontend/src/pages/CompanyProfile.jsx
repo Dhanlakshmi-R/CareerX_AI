@@ -440,6 +440,13 @@ export default function CompanyProfile() {
 
   const counts = preparation?.counts;
   const hasPreparation = Boolean(preparation?.id);
+  const prepTopics = company.preparationTopics || {};
+  const hasPrepTopics = Boolean(
+    (prepTopics.importantConcepts || []).length ||
+      (prepTopics.topicsToStudy || []).length ||
+      (prepTopics.interviewTips || []).length ||
+      (prepTopics.resources || []).length
+  );
 
   return (
     <div className="min-h-screen bg-warm">
@@ -671,6 +678,164 @@ export default function CompanyProfile() {
                 </div>
               </div>
             </SectionCard>
+
+            {company.hiringInformation?.hasStoredContent ? (
+              <SectionCard
+                title="Eligibility and selection process"
+                description="Company-managed hiring details. Always confirm live eligibility on the official careers page."
+                icon={ClipboardList}
+              >
+                <div className="grid lg:grid-cols-2 gap-5">
+                  <div className="space-y-3">
+                    {company.hiringInformation?.eligibility ? (
+                      <div>
+                        <h3 className="text-xs uppercase tracking-wide text-muted font-semibold mb-1">
+                          Eligibility
+                        </h3>
+                        <p className="text-sm text-muted leading-relaxed">
+                          {company.hiringInformation.eligibility}
+                        </p>
+                      </div>
+                    ) : null}
+                    {(company.hiringInformation?.eligibleBranches || []).length ? (
+                      <div>
+                        <h3 className="text-xs uppercase tracking-wide text-muted font-semibold mb-1">
+                          Eligible branches
+                        </h3>
+                        <div className="flex flex-wrap gap-1.5">
+                          {company.hiringInformation.eligibleBranches.map((branch) => (
+                            <Tag key={branch} className="bg-sage text-primary">
+                              {branch}
+                            </Tag>
+                          ))}
+                        </div>
+                      </div>
+                    ) : null}
+                    {(company.hiringInformation?.eligibleYears || []).length ? (
+                      <div>
+                        <h3 className="text-xs uppercase tracking-wide text-muted font-semibold mb-1">
+                          Eligible years
+                        </h3>
+                        <div className="flex flex-wrap gap-1.5">
+                          {company.hiringInformation.eligibleYears.map((year) => (
+                            <Tag key={year} className="bg-surface text-muted border border-borderc">
+                              {year}
+                            </Tag>
+                          ))}
+                        </div>
+                      </div>
+                    ) : null}
+                  </div>
+                  <div className="space-y-3">
+                    {(company.hiringInformation?.hiringRounds || []).length ? (
+                      <div>
+                        <h3 className="text-xs uppercase tracking-wide text-muted font-semibold mb-1">
+                          Hiring rounds
+                        </h3>
+                        <ol className="space-y-1.5">
+                          {company.hiringInformation.hiringRounds.map((round, index) => (
+                            <li key={round} className="text-sm text-charcoal flex items-start gap-2">
+                              <span className="w-5 h-5 rounded-full bg-sage text-primary text-[11px] font-semibold flex items-center justify-center flex-shrink-0">
+                                {index + 1}
+                              </span>
+                              {round}
+                            </li>
+                          ))}
+                        </ol>
+                      </div>
+                    ) : null}
+                    {company.hiringInformation?.selectionProcess ? (
+                      <div>
+                        <h3 className="text-xs uppercase tracking-wide text-muted font-semibold mb-1">
+                          Selection process
+                        </h3>
+                        <p className="text-sm text-muted leading-relaxed whitespace-pre-line">
+                          {company.hiringInformation.selectionProcess}
+                        </p>
+                      </div>
+                    ) : null}
+                  </div>
+                </div>
+              </SectionCard>
+            ) : null}
+
+            {hasPrepTopics ? (
+              <SectionCard
+                title="Preparation topics"
+                description="Curated concepts, study topics and tips for this company."
+                icon={Lightbulb}
+              >
+                <div className="grid lg:grid-cols-2 gap-5">
+                  {(prepTopics.importantConcepts || []).length ? (
+                    <div>
+                      <h3 className="text-xs uppercase tracking-wide text-muted font-semibold mb-2">
+                        Important concepts
+                      </h3>
+                      <div className="flex flex-wrap gap-1.5">
+                        {prepTopics.importantConcepts.map((concept) => (
+                          <Tag key={concept} className="bg-sage text-primary">
+                            {concept}
+                          </Tag>
+                        ))}
+                      </div>
+                    </div>
+                  ) : null}
+                  {(prepTopics.topicsToStudy || []).length ? (
+                    <div>
+                      <h3 className="text-xs uppercase tracking-wide text-muted font-semibold mb-2">
+                        Topics to study
+                      </h3>
+                      <ul className="space-y-1.5">
+                        {prepTopics.topicsToStudy.map((topic) => (
+                          <li key={topic} className="text-sm text-muted flex items-start gap-2">
+                            <ChevronRight size={14} className="text-primary mt-0.5 flex-shrink-0" />
+                            {topic}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ) : null}
+                  {(prepTopics.interviewTips || []).length ? (
+                    <div>
+                      <h3 className="text-xs uppercase tracking-wide text-muted font-semibold mb-2">
+                        Interview tips
+                      </h3>
+                      <ul className="space-y-1.5">
+                        {prepTopics.interviewTips.map((tip) => (
+                          <li key={tip} className="text-sm text-muted flex items-start gap-2">
+                            <CheckCircle2 size={14} className="text-success mt-0.5 flex-shrink-0" />
+                            {tip}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ) : null}
+                  {(prepTopics.resources || []).length ? (
+                    <div>
+                      <h3 className="text-xs uppercase tracking-wide text-muted font-semibold mb-2">
+                        Resources
+                      </h3>
+                      <div className="space-y-1.5">
+                        {prepTopics.resources.map((resource) => (
+                          <a
+                            key={`${resource.label}-${resource.url}`}
+                            href={resource.url || '#'}
+                            target={resource.url ? '_blank' : undefined}
+                            rel={resource.url ? 'noopener noreferrer' : undefined}
+                            className="flex items-center justify-between gap-3 bg-surface rounded-[8px] px-3 py-2 text-sm text-charcoal hover:bg-sage transition-colors"
+                          >
+                            <span>{resource.label || resource.url}</span>
+                            {resource.url ? (
+                              <ExternalLink size={13} className="text-muted flex-shrink-0" />
+                            ) : null}
+                          </a>
+                        ))}
+                      </div>
+                    </div>
+                  ) : null}
+                </div>
+              </SectionCard>
+            ) : null}
 
             <SectionCard
               title="Sources and verification"
@@ -1066,6 +1231,12 @@ export default function CompanyProfile() {
                       <span className="font-semibold text-charcoal">Hint:</span> {question.hint}
                     </p>
                   ) : null}
+                  {question.answer ? (
+                    <div className="text-[12px] text-muted bg-sage/60 rounded-[8px] p-2.5 mb-2">
+                      <p className="font-semibold text-charcoal mb-1">Answer guidance</p>
+                      <p className="whitespace-pre-line">{question.answer}</p>
+                    </div>
+                  ) : null}
                   {question.expectedConcepts?.length ? (
                     <div>
                       <p className="text-[11px] uppercase tracking-wide text-muted font-semibold mb-1">
@@ -1103,8 +1274,8 @@ export default function CompanyProfile() {
               />
             ) : null}
             <p className="text-[11px] text-muted">
-              Practice questions are generated from the role baseline and your selected saved data. They are not
-              actual questions asked by this company.
+              Practice questions combine role-baseline prompts with any company-curated questions managed by the
+              CareerX team. They are preparation guidance, not guaranteed to be asked in a live interview.
             </p>
           </div>
         ) : null}

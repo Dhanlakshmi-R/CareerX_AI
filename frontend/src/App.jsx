@@ -2,8 +2,8 @@ import { useState, useEffect, lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { Menu, Loader2 } from 'lucide-react';
 import { AuthProvider } from './contexts/AuthContext';
-import { ResumeProvider } from './contexts/ResumeContext';
 import PrivateRoute from './components/PrivateRoute';
+import AdminPrivateRoute from './components/AdminPrivateRoute';
 
 import LandingPage from './pages/LandingPage';
 import Navbar from './components/Navbar';
@@ -24,6 +24,20 @@ const SkillGap = lazy(() => import('./pages/SkillGap'));
 const MyProgress = lazy(() => import('./pages/MyProgress'));
 const Profile = lazy(() => import('./pages/Profile'));
 const HelpSupport = lazy(() => import('./pages/HelpSupport'));
+const StudentFeedback = lazy(() => import('./pages/StudentFeedback'));
+const StudentAnnouncements = lazy(() => import('./pages/StudentAnnouncements'));
+
+// Admin pages
+const AdminLayout = lazy(() => import('./pages/admin/AdminLayout'));
+const AdminDashboard = lazy(() => import('./pages/admin/AdminDashboard'));
+const AdminCompanies = lazy(() => import('./pages/admin/AdminCompanies'));
+const AdminCompanyWorkspace = lazy(() => import('./pages/admin/AdminCompanyWorkspace'));
+const AdminInterviewContent = lazy(() => import('./pages/admin/AdminInterviewContent'));
+const AdminStudents = lazy(() => import('./pages/admin/AdminStudents'));
+const AdminFeedback = lazy(() => import('./pages/admin/AdminFeedback'));
+const AdminAnnouncements = lazy(() => import('./pages/admin/AdminAnnouncements'));
+const AdminReports = lazy(() => import('./pages/admin/AdminReports'));
+const AdminProfile = lazy(() => import('./pages/admin/AdminProfile'));
 
 function PageFallback() {
   return (
@@ -42,7 +56,9 @@ function Layout() {
   const publicPaths = ['/', '/login', '/signup'];
   const isPublic = publicPaths.includes(location.pathname);
   const isAuth = location.pathname === '/login' || location.pathname === '/signup';
-  const showChrome = !isPublic;
+  // Admin pages render their own AdminLayout; never wrap them in student chrome.
+  const isAdminRoute = location.pathname.startsWith('/admin');
+  const showChrome = !isPublic && !isAdminRoute;
 
   useEffect(() => {
     setMobileOpen(false);
@@ -103,8 +119,25 @@ function Layout() {
               <Route path="/progress" element={<PrivateRoute><MyProgress /></PrivateRoute>} />
               <Route path="/profile" element={<PrivateRoute><Profile /></PrivateRoute>} />
               <Route path="/help" element={<PrivateRoute><HelpSupport /></PrivateRoute>} />
+              <Route path="/feedback" element={<PrivateRoute><StudentFeedback /></PrivateRoute>} />
+              <Route path="/announcements" element={<PrivateRoute><StudentAnnouncements /></PrivateRoute>} />
               <Route path="/arena" element={<Navigate to="/companies" replace />} />
               <Route path="/results" element={<Navigate to="/progress" replace />} />
+
+              {/* Admin Routes */}
+              <Route path="/admin/login" element={<Navigate to="/login" replace />} />
+              <Route element={<AdminPrivateRoute><AdminLayout /></AdminPrivateRoute>}>
+                <Route path="/admin/dashboard" element={<AdminDashboard />} />
+                <Route path="/admin/companies" element={<AdminCompanies />} />
+                <Route path="/admin/companies/:companyId" element={<AdminCompanyWorkspace />} />
+                <Route path="/admin/interview-content" element={<AdminInterviewContent />} />
+                <Route path="/admin/students" element={<AdminStudents />} />
+                <Route path="/admin/feedback" element={<AdminFeedback />} />
+                <Route path="/admin/announcements" element={<AdminAnnouncements />} />
+                <Route path="/admin/reports" element={<AdminReports />} />
+                <Route path="/admin/profile" element={<AdminProfile />} />
+              </Route>
+
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </Suspense>
@@ -118,11 +151,9 @@ function Layout() {
 function App() {
   return (
     <AuthProvider>
-      <ResumeProvider>
-        <BrowserRouter>
-          <Layout />
-        </BrowserRouter>
-      </ResumeProvider>
+      <BrowserRouter>
+        <Layout />
+      </BrowserRouter>
     </AuthProvider>
   );
 }

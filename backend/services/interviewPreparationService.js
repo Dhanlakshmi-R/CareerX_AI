@@ -15,6 +15,7 @@ import {
   ROUND_TEMPLATES,
   findRoleDefinition,
 } from '../data/companyInterviewCatalog.js';
+import { mergeCompanyQuestions } from './interviewQuestionService.js';
 import { buildResumeContext } from './jobMatchService.js';
 
 const plain = (value) => (value && typeof value.toObject === 'function' ? value.toObject() : value);
@@ -513,7 +514,7 @@ const buildRounds = ({ roleDefinition, topicGroups, questionBank }) => {
         if (roundId === 'hr') return question.interviewType === 'hr';
         if (roundId === 'behavioral') return question.interviewType === 'behavioral';
         if (roundId === 'project') return question.interviewType === 'project';
-        return question.interviewType === 'technical';
+        return ['technical', 'coding'].includes(question.interviewType);
       })
       .slice(0, 4)
       .map((question) => question.question);
@@ -676,7 +677,7 @@ export const mergePreparationProgress = (preparation) => {
   return { ...value, topicGroups, interviewRounds, counts };
 };
 
-export const toPreparationResponse = (preparation) => {
+export const toPreparationResponse = (preparation, { companyQuestions = [] } = {}) => {
   const merged = mergePreparationProgress(preparation);
   return {
     id: String(merged._id || merged.id || ''),
@@ -698,7 +699,7 @@ export const toPreparationResponse = (preparation) => {
     aiGenerated: Boolean(merged.aiGenerated),
     topicGroups: merged.topicGroups,
     interviewRounds: merged.interviewRounds,
-    questionBank: merged.questionBank,
+    questionBank: mergeCompanyQuestions(merged.questionBank || [], companyQuestions),
     personalization: merged.personalization || {},
     progress: (merged.preparationProgress || []).map((entry) => ({
       itemId: entry.itemId,
@@ -746,7 +747,7 @@ export const findTopicOrRound = (preparation, itemId, itemType = '') => {
 
 const isCodingQuestion = (question) => {
   const text = `${question.category} ${question.question}`.toLowerCase();
-  return /programming|data structure|algorithm|complexity|array|string|linked list|tree|graph|big-o|sql query|code/.test(text);
+  return /programming|coding|data structure|algorithm|complexity|array|string|linked list|tree|graph|big-o|sql query|code/.test(text);
 };
 
 const difficultyRank = { Beginner: 0, Intermediate: 1, Advanced: 2 };
@@ -772,7 +773,11 @@ export const pickMockQuestions = ({ preparation, interviewType = 'technical', di
   if (type === 'technical') {
     pool = bank.filter((question) => question.interviewType === 'technical');
   } else if (type === 'coding') {
-    pool = bank.filter((question) => question.interviewType === 'technical' && isCodingQuestion(question));
+    pool = bank.filter(
+      (question) =>
+        question.interviewType === 'coding' ||
+        (question.interviewType === 'technical' && isCodingQuestion(question))
+    );
   } else if (type === 'project') {
     pool = bank.filter((question) => question.interviewType === 'project');
   } else if (type === 'hr') {

@@ -14,6 +14,8 @@ import {
   HelpCircle,
   LogOut,
   ChevronUp,
+  MessageSquare,
+  Megaphone,
 } from 'lucide-react';
 
 const navigation = [
@@ -23,6 +25,8 @@ const navigation = [
   { name: 'Companies & Interview Prep', href: '/companies', icon: Building2 },
   { name: 'Skill Gap Analysis', href: '/skill-gap', icon: BarChart3 },
   { name: 'My Progress', href: '/progress', icon: TrendingUp },
+  { name: 'Announcements', href: '/announcements', icon: Megaphone },
+  { name: 'Feedback', href: '/feedback', icon: MessageSquare },
 ];
 
 export default function Sidebar({

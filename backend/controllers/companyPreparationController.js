@@ -17,6 +17,7 @@ import {
   toPreparationResponse,
   toPreparationSummary,
 } from '../services/interviewPreparationService.js';
+import { companyQuestionRecords, mergeCompanyQuestions } from '../services/interviewQuestionService.js';
 import { getCompanyByKey } from '../services/companyService.js';
 
 const isObject = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
@@ -31,6 +32,16 @@ const loadOwnedResume = async (userId, resumeId) => {
 
 const loadLatestResume = (userId) =>
   Resume.findOne({ user: userId }).sort({ createdAt: -1, _id: -1 }).lean();
+
+/**
+ * Company-curated questions are managed by admins and merged into the student
+ * preparation bank at read time, so edits appear without rebuilding a
+ * workspace.
+ */
+const loadCompanyQuestions = async (companyId) => {
+  if (!isValidId(companyId)) return [];
+  return companyQuestionRecords(companyId);
+};
 
 export const createPreparation = async (req, res, next) => {
   try {
@@ -86,6 +97,9 @@ export const createPreparation = async (req, res, next) => {
       jobMatch,
       skillGapAnalysis,
     });
+
+    const companyQuestions = await loadCompanyQuestions(company._id);
+    result.questionBank = mergeCompanyQuestions(result.questionBank || [], companyQuestions);
 
     const warnings = [];
     if (jobMatch) {
@@ -145,7 +159,7 @@ export const createPreparation = async (req, res, next) => {
         success: true,
         reused: true,
         warnings,
-        preparation: toPreparationResponse(existing),
+        preparation: toPreparationResponse(existing, { companyQuestions }),
       });
     }
 
@@ -162,7 +176,7 @@ export const createPreparation = async (req, res, next) => {
       success: true,
       reused: false,
       warnings,
-      preparation: toPreparationResponse(created),
+      preparation: toPreparationResponse(created, { companyQuestions }),
     });
   } catch (error) {
     return next(error);
@@ -198,7 +212,11 @@ export const getPreparation = async (req, res, next) => {
       user: req.user._id,
     }).lean();
     if (!preparation) return validationError(res, 'Preparation workspace not found.', 404);
-    return res.json({ success: true, preparation: toPreparationResponse(preparation) });
+    const companyQuestions = await loadCompanyQuestions(preparation.company);
+    return res.json({
+      success: true,
+      preparation: toPreparationResponse(preparation, { companyQuestions }),
+    });
   } catch (error) {
     return next(error);
   }
@@ -253,9 +271,10 @@ export const updatePreparationProgress = async (req, res, next) => {
     preparation.counts = mergePreparationProgress(preparation).counts;
     await preparation.save();
 
+    const companyQuestions = await loadCompanyQuestions(preparation.company);
     return res.json({
       success: true,
-      preparation: toPreparationResponse(preparation),
+      preparation: toPreparationResponse(preparation, { companyQuestions }),
       itemId,
       itemType: item.itemType,
       status: status || existing?.status || 'Not Started',

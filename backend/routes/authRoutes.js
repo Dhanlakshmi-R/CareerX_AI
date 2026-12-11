@@ -15,7 +15,7 @@ const authLimiter = rateLimit({
   standardHeaders: 'draft-7',
   legacyHeaders: false,
   skip: () => process.env.NODE_ENV === 'test',
-  message: { message: 'Too many attempts. Please wait a few minutes and try again.' },
+  message: { message: 'Too many attempts. Please wait a few minutes and try again.' }
 });
 
 const emailValidator = body('email')
