@@ -136,7 +136,7 @@ CareerX_AI/
 ### 1. Clone the Repository
 
 ```bash
-git clone YOUR_GITHUB_REPOSITORY_URL
+git clone https://github.com/Dhanlakshmi-R/CareerX_AI.git
 cd CareerX_AI
 ```
 
@@ -232,24 +232,6 @@ Frontend checks can be performed using the available lint and build scripts:
 cd frontend
 npm run lint
 npm run build
-```
-
-## 📸 Application Screenshots
-
-Add screenshots of the following pages to showcase the application:
-
-- Login and Registration
-- Student Dashboard
-- Resume Analyzer
-- Job Description Matcher
-- Skill Gap Analysis
-- Company Intelligence
-- Interview Preparation
-
-Example:
-
-```md
-![CareerX AI Dashboard](screenshots/dashboard.png)
 ```
 
 ## 🔮 Future Enhancements
