@@ -87,6 +87,45 @@ app.use(
 );
 app.use(express.json({ limit: '1mb' }));
 app.use(cookieParser());
+
+// Backwards compatibility for frontends built before the API moved under /api.
+// Older bundles call /auth/login instead of /api/auth/login, which otherwise
+// returns a 404. Requests that already use /api are untouched, so this becomes
+// a no-op once every client is rebuilt.
+const LEGACY_API_PREFIXES = [
+  'health',
+  'auth',
+  'admin',
+  'profile',
+  'dashboard',
+  'resume',
+  'jobs',
+  'skill-gap',
+  'companies',
+  'company-preparation',
+  'mock-interviews',
+  'feedback',
+  'announcements',
+];
+const legacyApiPath = new RegExp(
+  `^/(${LEGACY_API_PREFIXES.map((prefix) => prefix.replace(/-/g, '\\-')).join('|')})(/|\\?|$)`
+);
+
+app.use((req, res, next) => {
+  if (
+    req.url.startsWith('/api/') ||
+    req.url === '/api' ||
+    req.url.startsWith('/api-docs') ||
+    req.url.startsWith('/docs')
+  ) {
+    return next();
+  }
+  if (legacyApiPath.test(req.url)) {
+    req.url = `/api${req.url}`;
+  }
+  next();
+});
+
 app.use('/api', rejectUnsafeInput);
 
 app.get('/api/health', (req, res) =>
