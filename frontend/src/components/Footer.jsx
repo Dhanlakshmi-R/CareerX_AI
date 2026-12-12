@@ -1,14 +1,11 @@
-import { Mail, Code2, Link2, FileText } from 'lucide-react';
+import { Mail, Code2, Link2 } from 'lucide-react';
 
 const contact = {
   email: import.meta.env.VITE_CONTACT_EMAIL || 'dhanlaxmi291@gmail.com',
   github: import.meta.env.VITE_GITHUB_URL || 'https://github.com/Dhanlakshmi-R',
-  linkedin: import.meta.env.VITE_LINKEDIN_URL || '',
+  linkedin:
+    import.meta.env.VITE_LINKEDIN_URL || 'https://www.linkedin.com/in/dhanlaxmi-r-8492a2398',
 };
-
-// BASE_URL keeps this working when the app is hosted under a sub-path
-// (for example GitHub Pages project sites) instead of the domain root.
-const resumeUrl = `${import.meta.env.BASE_URL}resume.pdf`;
 
 export default function Footer() {
   return (
@@ -79,16 +76,6 @@ export default function Footer() {
                   </a>
                 </li>
               )}
-              <li>
-                <a
-                  href={resumeUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 text-footermuted hover:text-footertext transition-colors"
-                >
-                  <FileText size={14} /> Know About Me
-                </a>
-              </li>
               <li>
                 <a
                   href={contact.github}
