@@ -12,6 +12,7 @@ import mongoose from 'mongoose';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { connectDB } from './config/db.js';
+import { buildCorsOptions, describeAllowedOrigins } from './config/cors.js';
 import authRoutes from './routes/authRoutes.js';
 import adminAuthRoutes from './routes/adminAuthRoutes.js';
 import adminDashboardRoutes from './routes/adminDashboardRoutes.js';
@@ -40,11 +41,6 @@ app.disable('x-powered-by');
 if (process.env.NODE_ENV === 'production') {
   app.set('trust proxy', 1);
 }
-
-const allowedOrigins = (process.env.CLIENT_ORIGIN || 'http://localhost:5173')
-  .split(',')
-  .map((origin) => origin.trim())
-  .filter(Boolean);
 
 app.use(
   helmet({
@@ -76,15 +72,7 @@ const apiLimiter = rateLimit({
   message: { message: 'Too many requests. Please try again in a few minutes.' }
 });
 
-app.use(
-  cors({
-    origin(origin, callback) {
-      if (!origin || allowedOrigins.includes(origin)) return callback(null, true);
-      return callback(new Error('Not allowed by CORS'));
-    },
-    credentials: true,
-  })
-);
+app.use(cors(buildCorsOptions()));
 app.use(express.json({ limit: '1mb' }));
 app.use(cookieParser());
 
@@ -201,6 +189,16 @@ export const startServer = async () => {
   }
 
   await connectDB();
+
+  // Origins are not secrets; logging the effective allowlist makes a CORS
+  // misconfiguration visible in the Render logs instead of only in the browser.
+  const allowedOrigins = describeAllowedOrigins();
+  if (allowedOrigins.length) {
+    console.log(`CORS allowed origins: ${allowedOrigins.join(', ')}`);
+  } else {
+    console.warn('CORS allowed origins: none configured. Set CLIENT_ORIGIN to the deployed frontend URL.');
+  }
+
   const server = await new Promise((resolve, reject) => {
     const instance = app.listen(PORT, () => {
       console.log(`Server running on port ${PORT}`);

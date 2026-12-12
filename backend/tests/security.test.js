@@ -13,7 +13,9 @@ process.env.NODE_ENV = 'test';
 process.env.JWT_SECRET = process.env.JWT_SECRET || 'test_secret_do_not_use_in_production';
 process.env.MONGO_URI =
   process.env.TEST_MONGO_URI || 'mongodb://127.0.0.1:27017/careerx_ai_test_security';
-process.env.CLIENT_ORIGIN = 'http://localhost:5173';
+// Deliberately includes the kind of stray whitespace/trailing slash that a
+// hosting dashboard can introduce; CORS normalisation must still allow it.
+process.env.CLIENT_ORIGIN = ' http://localhost:5173/ ';
 
 const { app } = await import('../server.js');
 
@@ -57,5 +59,28 @@ describe('Request boundary hardening', () => {
     assert.equal(res.status, 200);
     assert.equal(res.headers['x-content-type-options'], 'nosniff');
     assert.equal(res.headers['x-powered-by'], undefined);
+  });
+});
+
+describe('CORS preflight', () => {
+  it('answers an allowed credentialed preflight with 204', async () => {
+    const res = await request(app)
+      .options('/api/auth/login')
+      .set('Origin', 'http://localhost:5173')
+      .set('Access-Control-Request-Method', 'POST')
+      .set('Access-Control-Request-Headers', 'content-type');
+
+    assert.equal(res.status, 204);
+    assert.equal(res.headers['access-control-allow-origin'], 'http://localhost:5173');
+    assert.equal(res.headers['access-control-allow-credentials'], 'true');
+  });
+
+  it('rejects a preflight from an unconfigured origin', async () => {
+    const res = await request(app)
+      .options('/api/auth/login')
+      .set('Origin', 'https://evil.example.com')
+      .set('Access-Control-Request-Method', 'POST');
+
+    assert.equal(res.status, 403);
   });
 });

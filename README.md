@@ -164,18 +164,19 @@ Create the required environment files and configure the variables used by your a
 
 ```env
 PORT=5000
-MONGODB_URI=your_mongodb_atlas_connection_string
+NODE_ENV=development
+MONGO_URI=your_mongodb_atlas_connection_string
 JWT_SECRET=your_secure_secret
-CLIENT_URL=http://localhost:5173
+CLIENT_ORIGIN=http://localhost:5173
 ```
 
 **Frontend `.env` example:**
 
 ```env
-VITE_API_URL=http://localhost:5000
+VITE_API_URL=http://localhost:5000/api
 ```
 
-Replace the example names with the exact environment variable names expected by your source code. Never commit actual credentials, database connection strings, or secret keys to GitHub.
+On the deployed frontend set `VITE_API_URL=https://careerx-ai-p9iw.onrender.com/api`, and on the deployed backend set `CLIENT_ORIGIN` to the exact Vercel origin (for example `https://your-app.vercel.app`). Origins are comma-separated; local development always allows `http://localhost:5173`. Never commit actual credentials, database connection strings, or secret keys to GitHub.
 
 ## ▶️ Running the Application
 
