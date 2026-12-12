@@ -1,10 +1,20 @@
 import axios from 'axios';
 
+// VITE_API_URL is a build-time value, so a stray newline or a missing /api
+// suffix in a hosting dashboard ends up baked into the bundle. Normalising it
+// here keeps the app pointed at the right endpoints either way.
+const normalizeApiBase = (value) => {
+  if (!value) return '';
+  const trimmed = value.trim().replace(/\/+$/, '');
+  if (!/^https?:\/\//i.test(trimmed)) return trimmed;
+  return /\/api$/.test(trimmed) ? trimmed : `${trimmed}/api`;
+};
+
 const api = axios.create({
   // In development the API runs on its own port. A production build talks to
   // the same origin that served the app unless VITE_API_URL says otherwise.
   baseURL:
-    import.meta.env.VITE_API_URL ||
+    normalizeApiBase(import.meta.env.VITE_API_URL) ||
     (import.meta.env.DEV ? 'http://localhost:5000/api' : '/api'),
   withCredentials: true,
 });
