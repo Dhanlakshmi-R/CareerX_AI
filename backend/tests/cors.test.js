@@ -53,6 +53,13 @@ describe('CORS origin normalisation', () => {
     assert.ok(origins.includes('http://localhost:5173'));
     assert.ok(origins.includes('http://127.0.0.1:5173'));
   });
+
+  it('falls back to the known deployments when production config is missing', () => {
+    const origins = getAllowedOrigins({ NODE_ENV: 'production', CLIENT_ORIGIN: '   ,  ' });
+    assert.ok(origins.includes('https://career-x-ai-psi.vercel.app'));
+    assert.ok(origins.includes('https://careerx-ai-qhpj.vercel.app'));
+    assert.ok(!origins.includes('http://localhost:5173'));
+  });
 });
 
 describe('CORS request decisions', () => {
@@ -74,6 +81,12 @@ describe('CORS request decisions', () => {
   it('allows requests without an Origin header', async () => {
     const options = buildCorsOptions(productionEnv);
     await assert.doesNotReject(checkOrigin(options, undefined));
+  });
+
+  it('still allows the known frontend when CLIENT_ORIGIN is unset', async () => {
+    const options = buildCorsOptions({ NODE_ENV: 'production' });
+    await assert.doesNotReject(checkOrigin(options, 'https://career-x-ai-psi.vercel.app'));
+    await assert.rejects(checkOrigin(options, 'https://evil.example.com'), /Not allowed by CORS/);
   });
 
   it('supports an opt-in pattern for rotating preview domains', async () => {

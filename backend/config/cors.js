@@ -10,6 +10,19 @@ const LOCAL_DEVELOPMENT_ORIGINS = [
   'http://127.0.0.1:5173',
 ];
 
+// Known deployments of this project. They are used only when CLIENT_ORIGIN (and
+// its aliases) are completely unset, so a missing environment variable cannot
+// lock every browser origin out of the API. That failure mode is invisible on
+// the server and reaches the client as a generic "Network Error" on login.
+const DEFAULT_PRODUCTION_ORIGINS = [
+  'https://career-x-ai-psi.vercel.app',
+  'https://careerx-ai-qhpj.vercel.app',
+  'https://careerx-ai-delta.vercel.app',
+  'https://careerx-ai.vercel.app',
+  'https://careerxai.vercel.app',
+  'https://careerx-ai-p9iw.onrender.com',
+];
+
 /**
  * Normalise a single origin value.
  * Returns '' for values that cannot be parsed as an origin.
@@ -50,6 +63,10 @@ export const getAllowedOrigins = (env = process.env) => {
     env.FRONTEND_ORIGIN,
     env.CORS_EXTRA_ORIGINS
   );
+
+  if (!origins.length && env.NODE_ENV === 'production') {
+    origins.push(...DEFAULT_PRODUCTION_ORIGINS);
+  }
 
   if (env.NODE_ENV !== 'production') {
     origins.push(...LOCAL_DEVELOPMENT_ORIGINS);
